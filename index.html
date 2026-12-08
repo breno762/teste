@@ -1,0 +1,2129 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jogos do chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* Layout: cabeçalho com os dois times, palco grande à esquerda e painel do chat à direita */
+:root{
+  --bg:#131118; --surface:#1c1923; --surface2:#262230; --line:#342f41;
+  --fg:#f6f3fa; --muted:#a49fb3;
+  --blue:#3a7bff; --green:#ff4fa3;
+  --cat:#f0a35e; --cat2:#c9772f; --catbelly:#fff1de; --catin:#ff9db8;
+  --ok:#3ddc97; --warn:#ffc53d; --bad:#ff5d6c;
+  --display:'Bricolage Grotesque',system-ui,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:400 16px/1.45 var(--display);min-height:100vh;
+  padding-block:24px 40px;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+button,input,select{font:inherit;color:inherit}
+.t-azul{--tc:var(--blue)} .t-verde{--tc:var(--green)}
+.wrap{max-width:1320px;margin:0 auto}
+
+/* topo */
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.pills{display:flex;flex-wrap:wrap;gap:12px}
+.pill{border:0;border-radius:999px;padding:9px 20px;font-weight:600;font-size:15px;color:#fff;background:var(--tc);display:flex;gap:10px;align-items:center;cursor:pointer}
+.pill b{background:rgba(0,0,0,.22);border-radius:999px;padding:0 9px;font-variant-numeric:tabular-nums}
+.score{display:flex;gap:10px;align-items:stretch}
+.sc{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:6px 16px;min-width:110px}
+.sc small{display:block;color:var(--muted);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.sc strong{font-size:26px;font-weight:800;color:var(--tc);font-variant-numeric:tabular-nums;line-height:1.1}
+.sc em{font-style:normal;color:var(--muted);font-size:13px;margin-left:6px}
+
+.hero{padding-block:34px 22px;display:flex;flex-wrap:wrap;gap:16px 28px;align-items:flex-end;justify-content:space-between}
+.herotxt{min-width:0;flex:1 1 420px}
+.hero h1{margin:0;font-size:clamp(38px,6vw,68px);line-height:1;letter-spacing:-.025em;font-weight:800;text-wrap:balance}
+.hero p{margin:12px 0 0;color:var(--muted);font-size:clamp(16px,2vw,20px);max-width:60ch}
+
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:20px;align-items:start}
+.layout.solo{grid-template-columns:minmax(0,1fr)}
+.layout.solo .panel{display:none}
+.stage{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:26px;min-height:540px;min-width:0}
+.panel{display:flex;flex-direction:column;gap:14px;min-width:0}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+.box h3{margin:0 0 10px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row+.row{margin-top:8px}
+input[type=text],select{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:8px 11px;min-width:0;flex:1}
+.btn{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:8px 14px;cursor:pointer;font-weight:600;font-size:14px}
+.btn:hover{border-color:var(--muted)}
+.btn.main{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.pill:focus-visible{outline:2px solid var(--warn);outline-offset:2px}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--muted)}
+.status{font-size:13px;color:var(--muted)}
+.status.on{color:var(--ok)}
+.feed{height:250px;overflow:auto;font-size:14px;display:flex;flex-direction:column;gap:3px;font-family:var(--mono);font-weight:500}
+.feed div{overflow-wrap:anywhere}
+.feed b{color:var(--tc,var(--muted))}
+
+/* blocos comuns do palco */
+.eyebrow{color:var(--muted);font-size:13px;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+.big{font-size:clamp(28px,4vw,48px);font-weight:800;letter-spacing:-.02em;line-height:1.05;margin:6px 0 0;text-wrap:balance}
+.lead{color:var(--muted);margin:10px 0 0;max-width:62ch}
+.timer{height:6px;background:var(--surface2);border-radius:99px;overflow:hidden;margin-block:16px}
+.timer i{display:block;height:100%;background:var(--fg);width:100%}
+.msg{margin-top:14px;min-height:28px;font-weight:600;font-size:18px}
+.cmds{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.cmds code{background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:3px 10px;font-family:var(--mono);font-size:14px}
+
+/* votação */
+.opts{display:grid;gap:10px;margin-top:18px}
+.opt{position:relative;overflow:hidden;background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:14px 18px;display:flex;justify-content:space-between;gap:12px;align-items:center}
+.opt i{position:absolute;inset:0 auto 0 0;width:0;background:rgba(246,243,250,.12);transition:width .3s}
+.opt span,.opt b{position:relative}
+.opt span{font-weight:800;font-size:22px}
+.opt small{color:var(--muted);font-family:var(--mono);margin-left:10px;font-size:13px}
+.opt.win{border-color:var(--warn);box-shadow:0 0 0 2px var(--warn)}
+.opt b{font-variant-numeric:tabular-nums;font-size:20px}
+
+/* forca */
+.fgrid{display:grid;grid-template-columns:200px minmax(0,1fr);gap:26px;margin-top:10px}
+.gallows{width:100%;max-width:220px}
+.gallows .g{stroke:var(--muted);stroke-width:5;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.hp{stroke:var(--fg);stroke-width:5;fill:none;stroke-linecap:round;opacity:0;transition:opacity .2s}
+.hp.on{opacity:1}
+.slots{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.slot{width:clamp(30px,5vw,48px);height:clamp(42px,7vw,60px);border-bottom:4px solid var(--muted);display:grid;place-items:end center;font-size:clamp(26px,4.5vw,40px);font-weight:800;padding-bottom:2px}
+.slot.miss{color:var(--bad)}
+.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:6px;margin-top:20px}
+.key{background:var(--surface2);border-radius:8px;text-align:center;padding:6px 0;font-weight:600}
+.key.ok{background:var(--ok);color:#06240f}
+.key.no{background:transparent;color:var(--muted);text-decoration:line-through;opacity:.6}
+
+/* bingo */
+.bhead{display:flex;flex-wrap:wrap;gap:22px;align-items:center;margin-top:8px}
+.ball{width:120px;height:120px;border-radius:50%;background:var(--fg);color:var(--bg);display:grid;place-items:center;text-align:center;line-height:1;flex:none}
+.ball small{font-size:20px;font-weight:800;display:block}
+.ball strong{font-size:54px;font-weight:800}
+.recent{display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:var(--surface2);border-radius:99px;padding:4px 12px;font-weight:600;font-variant-numeric:tabular-nums}
+.chip.now{background:var(--warn);color:#2b2000}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:22px}
+.bcard{background:var(--surface2);border-radius:16px;padding:12px;border:2px solid var(--tc)}
+.bcard h4{margin:0 0 8px;color:var(--tc);font-size:16px}
+.bg5{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.bg5 div{aspect-ratio:1;display:grid;place-items:center;border-radius:8px;background:var(--surface);font-weight:600;font-variant-numeric:tabular-nums}
+.bg5 .l{background:transparent;color:var(--tc);font-weight:800;aspect-ratio:auto}
+.bg5 .m{background:var(--tc);color:#fff}
+.bg5 .hot{outline:3px solid var(--warn);animation:pulse .8s infinite alternate}
+.bg5 .line{box-shadow:0 0 0 3px var(--warn)}
+@keyframes pulse{to{background:rgba(255,197,61,.28)}}
+
+/* corrida */
+.lane{position:relative;height:124px;background:var(--surface2);border-radius:16px;margin-top:16px;overflow:hidden}
+.lane::after{content:"";position:absolute;right:0;top:0;bottom:0;width:22px;background:repeating-conic-gradient(#fff 0 25%,#111 0 50%) 0 0/11px 11px}
+.lane .name{position:absolute;left:14px;top:8px;font-size:13px;font-weight:600;color:var(--tc);letter-spacing:.05em;text-transform:uppercase}
+.car{position:absolute;left:0;bottom:4px;width:156px;height:94px;transition:left .25s linear}
+.rcat{width:100%;height:100%;display:block;overflow:visible;animation:bob .34s ease-in-out infinite}
+.rcat .leg{transform-box:fill-box;transform-origin:50% 0;animation:gallop .34s ease-in-out infinite}
+.rcat .leg.b{animation-delay:-.17s}
+.rcat .rtail{transform-box:fill-box;transform-origin:100% 100%;animation:rtail .34s ease-in-out infinite}
+.car:not(.run) .rcat,.car:not(.run) .leg,.car:not(.run) .rtail{animation-play-state:paused}
+.t-azul .rcat,.t-azul .fcat{--fur:#2e2a38;--fur2:#c27a3d;--belly:#b99571}
+.t-verde .rcat,.t-verde .fcat{--fur:#2e2a38;--fur2:#c27a3d;--belly:#b99571}
+.rcat .speed{animation:speedl .34s linear infinite}
+.car:not(.run) .speed{opacity:0}
+@keyframes speedl{50%{transform:translateX(-6px)}}
+@keyframes gallop{0%,100%{transform:rotate(-38deg)}50%{transform:rotate(38deg)}}
+@keyframes bob{50%{transform:translateY(-4px)}}
+@keyframes rtail{50%{transform:rotate(-14deg)}}
+.laneinfo{display:flex;justify-content:space-between;color:var(--muted);font-size:14px;margin-top:6px;font-variant-numeric:tabular-nums}
+.nitro{margin-top:16px;padding:12px 16px;border-radius:12px;background:var(--warn);color:#2b2000;font-weight:800;font-size:22px;text-align:center}
+
+/* geo */
+.ggrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:22px;margin-top:10px}
+.map{width:100%;background:#15121c;border-radius:16px;border:1px solid var(--line);display:block}
+.map .land{fill:#3a3548;stroke:#4a4460;stroke-width:.4}
+.map .gl{stroke:#2a2536;stroke-width:.3}
+.map circle{fill:var(--warn);stroke:#fff;stroke-width:1}
+.map .ring{fill:none;stroke:var(--warn);stroke-width:1;animation:ping 1.4s infinite}
+@keyframes ping{from{r:3;opacity:1}to{r:14;opacity:0}}
+.hints{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.hints li{background:var(--surface2);border-radius:12px;padding:8px 12px;font-size:14px;line-height:1.3}
+.hints li.off{color:var(--muted);opacity:.5}
+.hints li small{display:block;color:var(--muted);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+
+.gtop{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:12px}
+.photo.gbig{height:clamp(220px,40vh,440px);width:100%;margin-top:12px}
+.photo.nofoto{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;text-align:center;color:var(--muted);padding:12px;font-size:14px}
+.photo.nofoto b{color:var(--fg);font-size:17px}
+.gtop .photo,.gtop .map{height:clamp(160px,28vh,270px);width:100%}
+.photo{margin:0;position:relative;border-radius:16px;overflow:hidden;background:var(--surface2);border:1px solid var(--line)}
+.photo img.tall{object-fit:contain;background:#0f0d14}
+.photo img{width:100%;height:100%;object-fit:cover;display:block;}
+.photo figcaption{position:absolute;left:0;right:0;bottom:0;padding:18px 12px 6px;font-size:11px;color:rgba(255,255,255,.7);background:linear-gradient(transparent,rgba(0,0,0,.6));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.photo+.ggrid{margin-top:16px}
+
+.mascotbox{display:flex;align-items:flex-end;gap:10px;flex:0 1 auto;min-width:0}
+.bubble{background:var(--fg);color:var(--bg);border-radius:16px 16px 4px 16px;padding:10px 14px;font-weight:600;font-size:15px;max-width:230px;opacity:0;transform:translateY(6px);transition:opacity .25s,transform .25s;margin-bottom:46px}
+.bubble.on{opacity:1;transform:none}
+.mascot{width:130px;height:130px;flex:none;overflow:visible}
+.mascot .tail{transform-origin:92px 112px;animation:wag 2.4s ease-in-out infinite}
+.mascot .eyes{transform-origin:62px 56px;animation:blink 4.5s infinite}
+.mascot .eyes-happy{display:none}
+.mascot.happy .eyes{display:none}
+.mascot.happy .eyes-happy{display:inline}
+.mascot.happy{animation:hop .5s ease-out 2}
+@keyframes wag{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(10deg)}}
+@keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+@keyframes hop{50%{transform:translateY(-14px)}}
+
+
+/* luta */
+.lhud{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:16px;align-items:start}
+.lname{font-weight:800;color:var(--tc);margin-bottom:6px;font-size:18px}
+.lside.right{text-align:right}
+.hpbar{position:relative;height:28px;background:var(--surface2);border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.hpbar i{position:absolute;top:0;bottom:0;left:0;width:100%;background:var(--tc);transition:width .5s,background .3s}
+.lside.right .hpbar i{left:auto;right:0}
+.hpbar span{position:relative;z-index:1;display:block;text-align:center;line-height:26px;font-weight:800;font-size:15px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6);font-variant-numeric:tabular-nums}
+.pips{margin-top:6px;display:flex;gap:4px;font-size:18px;min-height:26px}
+.lside.right .pips{justify-content:flex-end}
+.pips b{font-weight:400;opacity:.25;filter:grayscale(1)}
+.pips b.on{opacity:1;filter:none}
+.lmid{text-align:center;min-width:90px}
+.lcount{font-size:38px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.arena{position:relative;height:clamp(190px,30vh,250px);margin-top:12px;border-radius:16px;background:linear-gradient(var(--surface2),var(--surface));overflow:hidden;border:1px solid var(--line)}
+.arena::after{content:"";position:absolute;left:0;right:0;bottom:0;height:34px;background:#15121c;border-top:2px solid var(--line)}
+.fighter{position:absolute;bottom:12px;width:clamp(120px,15vh,170px);aspect-ratio:130/170;z-index:2;--lunge:0px;transform:scaleX(var(--dir)) translateX(var(--lunge));transform-origin:50% 100%;transition:transform .25s ease-out}
+.fighter svg{width:100%;height:100%;overflow:visible;display:block}
+#f-azul{left:10%}#f-verde{right:10%}
+.fcat .arm,.fcat .armb,.fcat .legf{transform-box:view-box;transition:transform .2s}
+.fcat .arm{transform-origin:74px 82px}
+.fcat .armb{transform-origin:52px 82px}
+.fcat .legf{transform-origin:76px 120px}
+.fcat .ftail{transform-box:view-box;transform-origin:40px 114px;animation:rtail 1.4s ease-in-out infinite}
+.fighter.idle svg{animation:breath 1.1s ease-in-out infinite}
+.fighter.punch{--lunge:clamp(60px,9vw,130px)}
+.fighter.punch .arm{transform:translateX(16px) scaleX(1.3)}
+.fighter.kick{--lunge:clamp(50px,8vw,110px)}
+.fighter.kick .legf{transform:rotate(-82deg)}
+.fighter.guard .arm,.fighter.guard .armb{transform:rotate(-72deg)}
+.fighter.guard .shield{opacity:.9}
+.fighter.special{--lunge:clamp(80px,12vw,170px)}
+.fighter.special .arm{transform:translateX(22px) scaleX(1.45)}
+.fighter.special svg{filter:drop-shadow(0 0 14px #ffd23f) drop-shadow(0 0 6px #ffd23f)}
+.fighter.charge svg{animation:charge .5s ease-in-out infinite}
+.fighter.hit{animation:hitshake .45s}
+.fighter.ko{--lunge:-34px;transform:scaleX(var(--dir)) translateX(-34px) rotate(-82deg);opacity:.92}
+@keyframes breath{50%{transform:translateY(-4px)}}
+@keyframes charge{50%{filter:drop-shadow(0 0 12px #ffd23f) brightness(1.2)}}
+@keyframes hitshake{0%,100%{translate:0 0}20%{translate:-10px 0;filter:brightness(2.2) saturate(.2)}40%{translate:8px 0}60%{translate:-5px 0;filter:brightness(1.4)}80%{translate:3px 0}}
+.fxt{position:absolute;top:22%;z-index:5;font-weight:800;font-size:30px;color:var(--bad);text-shadow:0 2px 6px rgba(0,0,0,.6);animation:fxup 1.4s ease-out forwards;pointer-events:none}
+.fxt.big{font-size:44px;color:var(--warn)}
+.fxt.ok{color:var(--ok);font-size:24px}
+@keyframes fxup{from{transform:translateY(10px);opacity:1}to{transform:translateY(-46px);opacity:0}}
+.lvotes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.lv{background:var(--surface2);border-radius:14px;padding:10px 12px}
+.lv h5{margin:0 0 6px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--tc)}
+.vo{display:flex;justify-content:space-between;gap:8px;padding:4px 8px;border-radius:8px;font-size:14px}
+.vo code{font-family:var(--mono);font-size:12px;color:var(--muted);margin-left:6px}
+.vo.lead{background:var(--tc);color:#fff}
+.vo.lead code{color:rgba(255,255,255,.8)}
+.vo b{font-variant-numeric:tabular-nums}
+
+
+.hf .arm,.hf .armb,.hf .legf{transform-box:view-box;transition:transform .2s}
+.hf .arm{transform-origin:74px 73px}
+.hf .armb{transform-origin:52px 72px}
+.hf .legf{transform-origin:76px 108px}
+.fighter.enter svg{animation:enter .6s ease-out}
+@keyframes enter{from{transform:translateX(-90px);opacity:0}to{transform:none;opacity:1}}
+.banner{position:absolute;top:8%;left:50%;transform:translateX(-50%);z-index:6;white-space:nowrap;font-weight:800;font-size:clamp(22px,3vw,34px);color:var(--tc);text-shadow:0 0 14px var(--tc),0 2px 4px #000;animation:ban 1.2s ease-out forwards;pointer-events:none}
+@keyframes ban{0%{opacity:0;transform:translateX(-50%) scale(.6)}20%{opacity:1;transform:translateX(-50%) scale(1.1)}80%{opacity:1}100%{opacity:0;transform:translateX(-50%) scale(1)}}
+.lname small{color:var(--muted);font-weight:600;font-size:13px;margin-left:4px}
+.lteam{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.lside.right .lteam{justify-content:flex-end}
+.chip2{position:relative;overflow:hidden;font-size:12px;font-weight:600;padding:3px 9px 5px;border-radius:8px;background:var(--surface2);border:1px solid var(--line);color:var(--muted)}
+.chip2.on{color:var(--fg);border-color:var(--tc)}
+.chip2.dead{opacity:.35;text-decoration:line-through}
+.chip2 i{position:absolute;left:0;bottom:0;height:3px;background:var(--tc)}
+
+/* trivia */
+.q{font-size:clamp(22px,3vw,34px);font-weight:800;line-height:1.15;margin:8px 0 0;text-wrap:balance}
+.tq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:20px}
+.to{position:relative;overflow:hidden;background:var(--surface2);border:2px solid transparent;border-radius:14px;padding:16px 18px;font-weight:600;font-size:19px;display:flex;gap:12px;align-items:center}
+.to i{position:absolute;inset:0 auto 0 0;width:0;background:rgba(246,243,250,.13);transition:width .4s}
+.to em{font-style:normal;position:relative;background:var(--fg);color:var(--bg);width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-weight:800;flex:none}
+.to span{position:relative;flex:1}
+.to b{position:relative;font-variant-numeric:tabular-nums;color:var(--muted)}
+.to.right{border-color:var(--ok)}
+.to.wrong{opacity:.45}
+
+/* resultado */
+.res{text-align:center;padding-block:40px}
+.res .big{color:var(--tc,var(--fg))}
+.res ul{list-style:none;padding:0;margin:22px 0 0;color:var(--muted)}
+
+[hidden]{display:none!important}
+.showpanel{position:fixed;right:14px;bottom:14px;opacity:.22;transition:opacity .2s;z-index:5}
+.showpanel:hover,.showpanel:focus-visible{opacity:1}
+@media (max-width:980px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .fgrid,.ggrid,.gtop,.lvotes{grid-template-columns:minmax(0,1fr)}
+  .lhud{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.lmid{grid-column:1/-1;order:-1}
+  .hints{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tq,.cards{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ===== visual moderno: vidro, brilhos e degradês ===== */
+:root{--glass:rgba(30,26,40,.62);--glass2:rgba(40,35,54,.55);--glass-line:rgba(255,255,255,.09)}
+::selection{background:rgba(58,123,255,.45)}
+body{background:radial-gradient(1000px 560px at 6% -12%,rgba(58,123,255,.26),transparent 62%),radial-gradient(1000px 560px at 94% -12%,rgba(255,79,163,.22),transparent 62%),radial-gradient(800px 500px at 50% 120%,rgba(255,197,61,.07),transparent 60%),var(--bg);background-attachment:fixed}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:46px 46px;-webkit-mask-image:radial-gradient(ellipse at 50% 0%,#000 0%,transparent 72%);mask-image:radial-gradient(ellipse at 50% 0%,#000 0%,transparent 72%)}
+.wrap{position:relative;z-index:1}
+.pill{background:var(--tc);background:linear-gradient(135deg,var(--tc),color-mix(in srgb,var(--tc) 62%,#000));box-shadow:0 8px 26px -8px var(--tc),inset 0 1px 0 rgba(255,255,255,.28);font-weight:700;letter-spacing:.01em;transition:transform .15s,box-shadow .15s}
+.pill:hover{transform:translateY(-2px);box-shadow:0 12px 30px -8px var(--tc),inset 0 1px 0 rgba(255,255,255,.3)}
+.sc{background:var(--glass);border:1px solid var(--glass-line);border-radius:18px;padding:8px 18px;box-shadow:0 10px 30px -14px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.06)}
+.sc strong{font-size:32px;text-shadow:0 0 18px color-mix(in srgb,var(--tc) 60%,transparent)}
+.hero h1{background:linear-gradient(95deg,#fff 25%,#c3d1ff 52%,#bff5d8 80%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;letter-spacing:-.035em;padding-bottom:.06em}
+.hero p{color:#b4aec4}
+.stage{background:linear-gradient(180deg,rgba(38,33,50,.94),rgba(24,21,32,.94));border:1px solid var(--glass-line);border-radius:28px;box-shadow:0 40px 90px -36px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.07)}
+.stage>*{animation:rise .4s ease-out both}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.box{background:var(--glass);border:1px solid var(--glass-line);border-radius:20px;box-shadow:0 14px 34px -20px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.05)}
+.box h3{color:#b4aec4}
+input[type=text],select{background:rgba(255,255,255,.05);border:1px solid var(--glass-line);border-radius:12px;transition:border-color .15s,box-shadow .15s}
+input[type=text]:focus,select:focus{outline:none;border-color:rgba(255,255,255,.35);box-shadow:0 0 0 4px rgba(255,255,255,.07)}
+.btn{background:rgba(255,255,255,.06);border:1px solid var(--glass-line);border-radius:12px;transition:transform .12s,background .15s,border-color .15s}
+.btn:hover{background:rgba(255,255,255,.11);border-color:rgba(255,255,255,.28);transform:translateY(-1px)}
+.btn.main{background:linear-gradient(135deg,#ffffff,#d6d0e8);color:#17141d;border-color:transparent;box-shadow:0 8px 22px -10px rgba(255,255,255,.55)}
+.btn.main:hover{background:linear-gradient(135deg,#fff,#e4dff2)}
+.feed{scrollbar-width:thin;scrollbar-color:#4a4460 transparent}
+.timer{height:8px;background:rgba(255,255,255,.08);border-radius:99px}
+.timer i{background:linear-gradient(90deg,var(--blue),#b86bff 50%,var(--green));border-radius:99px;box-shadow:0 0 14px rgba(142,107,255,.5)}
+.big{letter-spacing:-.03em}
+.cmds code{background:rgba(255,255,255,.06);border-color:var(--glass-line)}
+.opt{background:var(--glass2);border-radius:16px;border-color:var(--glass-line)}
+.opt i{background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.16))}
+.opt.win{box-shadow:0 0 0 2px var(--warn),0 0 30px -4px rgba(255,197,61,.55)}
+.to{background:var(--glass2);border-radius:16px;border-color:var(--glass-line)}
+.to.right{box-shadow:0 0 26px -6px rgba(61,220,151,.55)}
+.lane{background:linear-gradient(180deg,#2c2738,#1a1722);border:1px solid var(--glass-line);border-radius:20px}
+.lane::before{content:"";position:absolute;left:0;right:22px;top:50%;border-top:2px dashed rgba(255,255,255,.1)}
+.arena{background:radial-gradient(ellipse at 50% -10%,rgba(255,255,255,.14),transparent 62%),linear-gradient(#2b2637,#16131d);border:1px solid var(--glass-line);border-radius:22px;box-shadow:inset 0 0 60px rgba(0,0,0,.45)}
+.arena::after{background:repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 1px,transparent 1px 56px),linear-gradient(#1d1a27,#0e0c13);border-top:2px solid rgba(255,255,255,.12)}
+.hpbar{height:32px;border:0;border-radius:0;background:rgba(255,255,255,.08);clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%)}
+.lside.right .hpbar{clip-path:polygon(14px 0,100% 0,100% 100%,0 100%)}
+.hpbar i::after{content:"";position:absolute;left:0;right:0;top:0;height:46%;background:rgba(255,255,255,.24)}
+.hpbar span{line-height:32px;font-size:16px}
+.chip2{border-radius:10px;background:rgba(255,255,255,.05);border-color:var(--glass-line)}
+.photo{border-radius:22px;border:1px solid var(--glass-line);box-shadow:0 24px 60px -28px rgba(0,0,0,.85)}
+.bubble{border-radius:18px 18px 4px 18px;box-shadow:0 14px 30px -12px rgba(0,0,0,.6)}
+.slot{border-bottom-color:rgba(255,255,255,.35)}
+.key{background:rgba(255,255,255,.07);border-radius:10px}
+.cat-glow{filter:drop-shadow(0 8px 14px rgba(0,0,0,.45))}
+.mascot{filter:drop-shadow(0 10px 18px rgba(0,0,0,.5))}
+.fighter svg{filter:drop-shadow(0 10px 12px rgba(0,0,0,.45))}
+
+/* visual da luta: arcade 2D inspirado nos clássicos de torneio */
+.luta{position:relative}
+.lhud{align-items:center;gap:12px}
+.lside{padding:10px 12px;background:linear-gradient(145deg,rgba(255,255,255,.08),rgba(0,0,0,.18));border:1px solid rgba(255,255,255,.12);border-radius:12px;box-shadow:0 8px 22px rgba(0,0,0,.25)}
+.lname{font-size:clamp(15px,2vw,22px);text-transform:uppercase;letter-spacing:.04em;text-shadow:0 2px 10px color-mix(in srgb,var(--tc) 55%,transparent)}
+.lname small{display:block;margin:2px 0 7px;font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+.hpbar{height:22px;background:#08090d;border:2px solid #d8c58a;clip-path:none;border-radius:3px;box-shadow:0 0 0 1px #161616}
+.lside.right .hpbar{clip-path:none}
+.hpbar i{background:linear-gradient(180deg,#f8e27b,#d7a72e 55%,#9b6c19);transition:width .35s}
+.lside.right .hpbar i{background:linear-gradient(180deg,#f7a1a1,#d94b4b 55%,#8e2222)}
+.hpbar span{line-height:18px;font-size:12px}
+.lmid{min-width:74px;padding:6px 10px;background:linear-gradient(#27232f,#100e15);border:2px solid #d8c58a;border-radius:8px;box-shadow:0 0 18px rgba(255,197,61,.16)}
+.lcount{font-size:32px;color:#ffe18a;text-shadow:0 0 14px #ffb52e}
+#lRound{font-size:10px;letter-spacing:.16em;color:#f7e4ad}
+.arena{height:clamp(250px,42vh,390px);margin-top:14px;border:2px solid #b99a58;border-radius:8px;background:radial-gradient(ellipse at 50% 90%,rgba(255,190,80,.18),transparent 45%),linear-gradient(180deg,rgba(16,20,34,.15),rgba(7,8,14,.65)),repeating-linear-gradient(90deg,transparent 0 78px,rgba(255,255,255,.035) 79px 80px),linear-gradient(180deg,#35445b 0%,#22283a 52%,#17131d 100%);box-shadow:inset 0 0 80px rgba(0,0,0,.65),0 14px 40px rgba(0,0,0,.35)}
+.arena::before{content:"WORLD FIGHTING TOURNAMENT";position:absolute;top:12px;left:0;right:0;text-align:center;color:rgba(255,231,173,.28);font:800 11px var(--mono);letter-spacing:.28em}
+.arena::after{height:38px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.09) 0 2px,transparent 2px 68px),linear-gradient(#28232c,#09080d);border-top:2px solid rgba(240,202,117,.65)}
+.fighter{width:clamp(170px,24vh,245px);height:clamp(225px,36vh,340px);bottom:4px;filter:drop-shadow(0 12px 12px rgba(0,0,0,.7))}
+.fighter svg{filter:drop-shadow(0 0 10px rgba(255,255,255,.08))}
+
+.fighter-sprite{display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom;image-rendering:pixelated;filter:drop-shadow(0 12px 12px rgba(0,0,0,.62))}
+.fighter.punch .fighter-sprite{transform:translateX(9px) scale(1.06);filter:drop-shadow(0 0 10px rgba(255,255,255,.28))}
+.fighter.kick .fighter-sprite{transform:translateX(7px) rotate(-5deg) scale(1.05)}
+.fighter.guard .fighter-sprite{transform:scale(.96) translateY(3px);filter:drop-shadow(0 0 12px rgba(65,220,151,.45))}
+.fighter.special .fighter-sprite{transform:translateX(12px) scale(1.1);filter:drop-shadow(0 0 18px #ffd23f) drop-shadow(0 0 8px #ffd23f)}
+.fighter.hit .fighter-sprite{filter:brightness(1.8) saturate(.45) drop-shadow(0 0 10px #ff5d6c)}
+.fighter.ko .fighter-sprite{transform:rotate(78deg) scale(.9);transform-origin:50% 85%}
+
+.fxt{font-family:var(--mono);font-style:italic;text-shadow:2px 3px 0 #111,0 0 12px currentColor}
+.banner{top:12%;padding:5px 18px;background:linear-gradient(90deg,transparent,rgba(0,0,0,.75),transparent);font-family:var(--mono);font-style:italic;letter-spacing:.08em}
+.lteam{gap:5px}
+.chip2{font-size:10px;text-transform:uppercase;letter-spacing:.04em}
+.timer{margin-top:12px;background:#08090d;border:1px solid rgba(255,255,255,.12);height:7px}
+.timer i{background:linear-gradient(90deg,#e64a4a,#ffdf73)}
+.msg{margin-top:10px;padding:9px 12px;text-align:center;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.08);border-radius:8px;font:600 13px var(--mono);letter-spacing:.04em}
+
+
+/* Movimento arcade mais fluido */
+.fighter{will-change:transform;transition:transform .16s cubic-bezier(.2,.8,.2,1),opacity .22s ease;backface-visibility:hidden}
+.fighter-sprite{display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom;image-rendering:pixelated;transform-origin:50% 88%;will-change:transform,filter;transition:transform .14s cubic-bezier(.18,.78,.22,1),filter .14s ease;backface-visibility:hidden}
+.fighter.idle .fighter-sprite{animation:sprite-idle 1.05s ease-in-out infinite}
+.fighter.punch .fighter-sprite{animation:sprite-punch .22s cubic-bezier(.15,.85,.25,1) both}
+.fighter.kick .fighter-sprite{animation:sprite-kick .30s cubic-bezier(.15,.85,.25,1) both}
+.fighter.guard .fighter-sprite{animation:sprite-guard .24s ease-out both}
+.fighter.special .fighter-sprite{animation:sprite-special .48s cubic-bezier(.16,.8,.2,1) both;filter:drop-shadow(0 0 14px #ffd23f)}
+.fighter.hit .fighter-sprite{animation:sprite-hit .24s ease-out both}
+.fighter.ko .fighter-sprite{transform:rotate(76deg) scale(.88);transform-origin:50% 90%}
+@keyframes sprite-idle{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes sprite-punch{0%{transform:translateX(0) scale(1)}45%{transform:translateX(18px) scale(1.05, .98)}100%{transform:translateX(0) scale(1)}}
+@keyframes sprite-kick{0%{transform:translateX(0) rotate(0)}40%{transform:translateX(12px) rotate(-7deg) scale(1.04)}100%{transform:translateX(0) rotate(0)}}
+@keyframes sprite-guard{0%{transform:translateX(0)}45%{transform:translateX(-5px) scale(.96)}100%{transform:translateX(0) scale(1)}}
+@keyframes sprite-special{0%{transform:scale(1);filter:brightness(1)}35%{transform:translateX(22px) scale(1.09);filter:brightness(1.5) drop-shadow(0 0 16px #ffd23f)}100%{transform:scale(1);filter:brightness(1)}}
+@keyframes sprite-hit{0%,100%{transform:translateX(0)}25%{transform:translateX(-9px) rotate(-3deg);filter:brightness(1.8)}55%{transform:translateX(6px) rotate(2deg)}80%{transform:translateX(-2px)}}
+@media(prefers-reduced-motion:reduce){.fighter,.fighter-sprite{animation:none!important;transition:none!important}}
+
+
+/* ===== modo luta 2D: arena lateral pixel-art ===== */
+.luta .arena{
+  height:clamp(300px,48vh,440px);
+  border:4px solid #d7b66a;
+  border-radius:4px;
+  background:
+    linear-gradient(180deg,transparent 0 63%,rgba(8,10,18,.28) 63%),
+    repeating-linear-gradient(90deg,transparent 0 95px,rgba(255,255,255,.045) 96px 98px),
+    linear-gradient(180deg,#263c5b 0%,#455b70 48%,#8a654e 49%,#493329 72%,#17131b 100%);
+  box-shadow:inset 0 0 0 4px rgba(0,0,0,.28), inset 0 -42px 0 rgba(0,0,0,.35),0 12px 32px rgba(0,0,0,.5);
+  image-rendering:pixelated;
+}
+.luta .arena::before{
+  content:"2D FIGHTING ARENA";
+  top:14px;
+  color:rgba(255,232,170,.65);
+  font:900 12px var(--mono);
+  letter-spacing:.24em;
+  text-shadow:2px 2px #15121c;
+}
+.luta .arena::after{
+  height:42px;
+  background:
+    repeating-linear-gradient(90deg,#554239 0 48px,#392b29 48px 52px),
+    linear-gradient(#6c5140,#211a1d);
+  border-top:4px solid #d7b66a;
+  box-shadow:inset 0 5px rgba(255,255,255,.08);
+}
+.luta .fighter{
+  width:clamp(150px,21vh,225px);
+  height:clamp(225px,37vh,340px);
+  bottom:26px;
+  filter:drop-shadow(5px 7px 0 rgba(0,0,0,.55));
+  transform-origin:50% 100%;
+}
+.luta .fighter-sprite{
+  image-rendering:pixelated;
+  object-fit:contain;
+  object-position:center bottom;
+  filter:drop-shadow(3px 3px 0 rgba(0,0,0,.5));
+}
+.luta .fighter.punch .fighter-sprite{filter:drop-shadow(3px 3px 0 #111) drop-shadow(0 0 8px #fff)}
+.luta .fighter.kick .fighter-sprite{filter:drop-shadow(3px 3px 0 #111) drop-shadow(0 0 8px #ffcf65)}
+.luta .fighter.guard .fighter-sprite{filter:drop-shadow(3px 3px 0 #111) drop-shadow(0 0 10px #3ddc97)}
+.luta .fighter.special .fighter-sprite{filter:drop-shadow(3px 3px 0 #111) drop-shadow(0 0 16px #ffd23f)}
+.luta .fighter.hit .fighter-sprite{filter:brightness(1.8) saturate(.5) drop-shadow(3px 3px 0 #111)}
+.luta .lside{border:2px solid #d7b66a;border-radius:3px;background:#171722;box-shadow:4px 4px 0 #09080d}
+.luta .hpbar{border:2px solid #e8d39b;border-radius:0;height:24px}
+.luta .hpbar i{background:linear-gradient(#ffe985,#d7a72e 55%,#9b6c19)}
+.luta .lside.right .hpbar i{background:linear-gradient(#ffaaa0,#d94b4b 55%,#8e2222)}
+.luta .lmid{border:2px solid #e8d39b;border-radius:3px;box-shadow:4px 4px 0 #09080d}
+.luta .msg{border:2px solid #d7b66a;border-radius:3px;background:#111019}
+@media(max-width:600px){
+  .luta .arena{height:300px}
+  .luta .fighter{width:42%;height:235px;bottom:25px}
+}
+
+
+/* ===== Geo no estilo transmissão: cartões grandes, foto de rua e resposta sobre a foto ===== */
+.gx{display:flex;flex-direction:column;gap:14px}
+.gx-top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:14px;align-items:center}
+.gx-team{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:92px;padding:10px 26px;border-radius:28px;background:var(--tc);background:linear-gradient(135deg,color-mix(in srgb,var(--tc) 80%,#000),color-mix(in srgb,var(--tc) 58%,#000));color:#fff;border:3px solid transparent;box-shadow:0 18px 40px -22px var(--tc);transition:border-color .2s,transform .2s,box-shadow .2s}
+.gx-team.right{flex-direction:row}
+.gx-team.right>div{text-align:right}
+.gx-team b{display:block;font-size:clamp(20px,2.4vw,30px);font-weight:800;letter-spacing:-.02em}
+.gx-team small{display:block;font-size:14px;opacity:.78;margin-top:2px}
+.gx-team strong{font-size:clamp(48px,6.5vw,84px);font-weight:800;line-height:1;opacity:.92;font-variant-numeric:tabular-nums}
+.gx-team.hit{border-color:#fff;transform:scale(1.015);box-shadow:0 0 0 4px rgba(255,255,255,.12),0 18px 44px -18px var(--tc)}
+.gx-x{font-size:26px;font-weight:800;color:var(--muted)}
+.gx-bar{display:flex;justify-content:flex-end;align-items:center;gap:12px;color:var(--muted);font-weight:600;font-size:15px;min-height:30px}
+.gx-pill{padding:5px 16px;border-radius:99px;background:rgba(255,255,255,.08);color:var(--fg);font-size:14px}
+.gx-pill.live{background:rgba(58,123,255,.22);color:#a9c4ff}
+.gx-pill.ok{background:rgba(61,220,151,.2);color:var(--ok)}
+.gx-pill.bad{background:rgba(255,93,108,.2);color:var(--bad)}
+.gx-pill.wait{background:rgba(255,197,61,.18);color:var(--warn)}
+.gx-photo{position:relative;margin:0;border-radius:26px;overflow:hidden;background:#0e0c13;border:1px solid var(--glass-line);height:clamp(230px,calc(100vh - 610px),560px);box-shadow:0 30px 70px -34px rgba(0,0,0,.9)}
+.gx-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.gx-photo img.tall{object-fit:contain}
+.gx-credit{position:absolute;top:12px;right:14px;font-size:11px;color:rgba(255,255,255,.75);background:rgba(0,0,0,.45);padding:3px 10px;border-radius:99px;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gx-load{height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;color:var(--muted);text-align:center;padding:16px}
+.gx-load b{color:var(--fg);font-size:18px}
+.gx-ov{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding:60px 26px 22px;background:linear-gradient(transparent,rgba(0,0,0,.72));animation:rise .35s ease-out both}
+.gx-ov[hidden]{display:none}
+.gx-ans{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:baseline}
+.gx-ans b{font-size:clamp(30px,4.4vw,52px);font-weight:800;letter-spacing:-.02em;line-height:1.05}
+.gx-ans .gx-cc{font-size:clamp(18px,2.2vw,26px);font-weight:700;color:rgba(255,255,255,.72)}
+.gx-ans small{grid-column:2;font-size:clamp(15px,1.7vw,20px);color:rgba(255,255,255,.8)}
+.gx-who{text-align:right}
+.gx-who b{display:block;font-size:clamp(24px,3.4vw,42px);font-weight:800;color:color-mix(in srgb,var(--tc) 70%,#fff);letter-spacing:-.02em;overflow-wrap:anywhere}
+.gx-who small{font-size:clamp(14px,1.5vw,18px);color:rgba(255,255,255,.8)}
+.gx-timer{height:5px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+.gx-timer i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--blue),#b86bff 50%,var(--green));border-radius:99px}
+.gx-foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:clamp(14px,1.5vw,18px);padding:2px 4px}
+@media (max-width:760px){.gx-top{grid-template-columns:minmax(0,1fr)}.gx-x{display:none}.gx-team{min-height:84px;padding:10px 20px}}
+
+/* opções de voto bem visíveis */
+.opt{background:#272338!important;border:2px solid rgba(255,255,255,.35)!important;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.opt span{color:#fff}
+.opt small{color:#cfc9e0}
+.opt b{color:#fff}
+.opt i{background:linear-gradient(90deg,rgba(255,197,61,.35),rgba(255,197,61,.6))!important}
+.opt.win{background:#3a3150!important;border-color:var(--warn)!important}
+
+/* lista suspensa legível */
+select{color-scheme:dark;background-color:#272338;color:#fff}
+select option,select optgroup{background-color:#272338;color:#fff}
+select option:checked,select option:hover{background-color:#4a4170;color:#fff}
+
+/* chat da Twitch embutido na lateral direita */
+#twchat{position:fixed;right:4px;top:148px;bottom:4px;width:265px;z-index:5;border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,.14);background:#0e0e10;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+#twchat iframe{width:100%;height:100%;border:0;display:block}
+#twchat[hidden]{display:none}
+/* o jogo desliza para a esquerda para abrir espaço ao chat, em qualquer largura de tela */
+body.hasChat{padding-right:285px!important}
+#twchat{background:none;border:0;box-shadow:none;border-radius:0;overflow:visible}
+#twchat .box{height:100%;display:flex;flex-direction:column;margin:0}
+#twchat .feed{flex:1;height:auto;min-height:0}
+@media (max-width:1000px){#twchat{position:static;width:auto;height:380px;margin:14px 20px}body.hasChat{padding-right:max(20px,env(safe-area-inset-right,0px))!important}}
+
+
+/* ===== blackjack ===== */
+.bj{margin-top:14px;display:grid;gap:12px}
+.bjdealer,.bjteam{background:linear-gradient(180deg,#1f6b4a,#154f38);border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:12px 14px;box-shadow:inset 0 0 40px rgba(0,0,0,.35)}
+.bjteams{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.bjteam{border:2px solid var(--tc);position:relative}
+.bjname{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#e9fff3;min-height:24px}
+.bjteam .bjname{color:#fff}.bjteam .bjname span.dot{width:10px;height:10px;border-radius:50%;background:var(--tc);box-shadow:0 0 10px var(--tc)}
+.bjname b{margin-left:auto;font-size:22px;background:rgba(0,0,0,.35);padding:1px 10px;border-radius:10px;min-width:44px;text-align:center}
+.bjst{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(0,0,0,.4)}
+.bjst.bust{background:#b3262f}.bjst.ok{background:#1d7a4d}.bjst.bj21{background:#c79b1c;color:#1b1420}
+.bjhand{display:flex;min-height:104px;margin-top:8px;padding-left:4px}
+.pc{width:66px;height:94px;border-radius:10px;background:#fff;color:#1b1420;position:relative;flex:none;box-shadow:0 4px 10px rgba(0,0,0,.4);font-weight:800;animation:pcdeal .35s cubic-bezier(.2,1.3,.4,1)}
+.pc+.pc{margin-left:-14px}.bjst:empty{display:none}
+.pc.red{color:#d6283c}
+.pc .tl{position:absolute;left:7px;top:5px;font-size:17px;line-height:1;text-align:center}
+.pc .tl i{display:block;font-style:normal;font-size:15px}
+.pc .mid{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:36px}
+.pc.back{background:repeating-linear-gradient(45deg,#3a3896 0 7px,#5a58c4 7px 14px);border:3px solid #fff}
+.pc.back .tl,.pc.back .mid{display:none}
+@keyframes pcdeal{from{transform:translateY(-34px) rotate(-10deg);opacity:0}to{transform:none;opacity:1}}
+.bjvote{margin-top:8px;font-size:13px;font-weight:600;color:#e9fff3;display:flex;gap:14px}
+.bjvote em{font-style:normal;color:#ffe38a}
+.bjtimer{height:10px;border-radius:99px;background:rgba(0,0,0,.45);overflow:hidden}
+.bjtimer i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffc53d,#ff6b6b)}
+.bjteam.win{box-shadow:0 0 0 3px #ffe38a,0 0 28px rgba(255,227,138,.55)}
+.bjteam.lose{opacity:.72}
+@media (max-width:720px){.bjteams{grid-template-columns:1fr}.pc{width:52px;height:76px}.pc .mid{font-size:26px}.pc .tl{font-size:13px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="pills">
+      <button class="pill t-azul" id="pillAzul" type="button" title="Digite !azul no chat">Time Azul <b id="cntAzul">0</b></button>
+      <button class="pill t-verde" id="pillVerde" type="button" title="Digite !rosa no chat">Time Rosa <b id="cntVerde">0</b></button>
+    </div>
+    <div class="score" aria-label="Placar">
+      <div class="sc t-azul"><small>Azul</small><strong id="scAzul">0</strong><em id="wnAzul">0 vitórias</em></div>
+      <div class="sc t-verde"><small>Rosa</small><strong id="scVerde">0</strong><em id="wnVerde">0 vitórias</em></div>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="herotxt">
+      <h1>Jogos do chat</h1>
+      <p id="sub">Nos intervalos da live, o chat joga em dois times</p>
+    </div>
+    <div class="mascotbox">
+      <div class="bubble on" id="bubble">Au au! Eu sou o Bandido, o mascote do chat.</div>
+      <svg class="mascot" id="mascot" viewBox="0 0 130 130" role="img" aria-label="Bandido, o cachorrinho mascote do chat">
+        <g class="tail"><path d="M94 112 C120 110 124 88 112 76" fill="none" stroke="#2e2a38" stroke-width="11" stroke-linecap="round"/><path d="M112 76 C109 72 108 70 108 67" fill="none" stroke="#c27a3d" stroke-width="11" stroke-linecap="round"/></g>
+        <ellipse cx="62" cy="106" rx="31" ry="22" fill="#2e2a38" stroke="rgba(255,255,255,.2)" stroke-width="1.3"/>
+        <ellipse cx="62" cy="112" rx="13" ry="12" fill="#c27a3d"/>
+        <ellipse cx="46" cy="123" rx="11" ry="6" fill="#c27a3d"/><ellipse cx="78" cy="123" rx="11" ry="6" fill="#c27a3d"/>
+        <path d="M34 84 Q62 100 90 84 L62 120 Z" fill="#17151d" stroke="#fff" stroke-width="1.6" stroke-dasharray="3 3"/>
+        <g fill="#fff"><circle cx="62" cy="96" r="2.4"/><circle cx="52" cy="92" r="1.6"/><circle cx="72" cy="92" r="1.6"/><path d="M62 102 q-4 5 0 9 q4 -4 0 -9z"/><circle cx="58" cy="108" r="1.2"/><circle cx="66" cy="108" r="1.2"/></g>
+        <path d="M30 52 Q15 24 24 11 Q47 19 57 38 Z" fill="#2e2a38" stroke="rgba(255,255,255,.2)" stroke-width="1.3"/><path d="M94 52 Q109 24 100 11 Q77 19 67 38 Z" fill="#2e2a38" stroke="rgba(255,255,255,.2)" stroke-width="1.3"/>
+        <path d="M31 44 Q24 26 28 18 Q42 25 50 38 Z" fill="#8a5530"/><path d="M93 44 Q100 26 96 18 Q82 25 74 38 Z" fill="#8a5530"/>
+        <ellipse cx="62" cy="58" rx="32" ry="29" fill="#2e2a38" stroke="rgba(255,255,255,.2)" stroke-width="1.3"/>
+        <ellipse cx="43" cy="68" rx="9" ry="11" fill="#c27a3d" transform="rotate(12 43 68)"/><ellipse cx="81" cy="68" rx="9" ry="11" fill="#c27a3d" transform="rotate(-12 81 68)"/>
+        <ellipse cx="62" cy="73" rx="17" ry="13" fill="#b99571"/>
+        <ellipse cx="48" cy="44" rx="5.6" ry="4" fill="#d58a45"/><ellipse cx="76" cy="44" rx="5.6" ry="4" fill="#d58a45"/>
+        <g class="eyes"><ellipse cx="49" cy="55" rx="4.6" ry="5" fill="#3a2214"/><ellipse cx="75" cy="55" rx="4.6" ry="5" fill="#3a2214"/>
+          <circle cx="50.6" cy="53" r="1.6" fill="#fff"/><circle cx="76.6" cy="53" r="1.6" fill="#fff"/></g>
+        <g class="eyes-happy"><path d="M43 57 q6 -9 12 0 M69 57 q6 -9 12 0" fill="none" stroke="#0e0c12" stroke-width="3.2" stroke-linecap="round"/></g>
+        <ellipse cx="62" cy="67" rx="8" ry="5.6" fill="#0e0c12"/><ellipse cx="60" cy="65.5" rx="2.6" ry="1.4" fill="#fff" opacity=".35"/>
+        <path d="M62 72 v5 M62 77 q-5 4 -10 1 M62 77 q5 4 10 1" fill="none" stroke="#0e0c12" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </div>
+  </section>
+
+  <main class="layout" id="layout">
+    <section class="stage" id="stage" aria-live="polite"></section>
+
+    <aside class="panel" id="panel">
+      <div class="box">
+        <h3>Chat da live</h3>
+        <div class="status" id="status">Desconectado</div>
+      </div>
+
+      <div class="box" id="twBox" hidden>
+        <h3>Palpite da Twitch</h3>
+        <div class="row">
+          <button class="btn main" id="btnTw" type="button">Entrar com a Twitch</button>
+          <button class="btn" id="btnTwOut" type="button" hidden>Sair</button>
+        </div>
+        <div class="status" id="twStatus" style="margin-top:8px">Não conectado</div>
+        <p class="twhelp" style="margin:8px 0 0;font-size:12px;color:var(--muted);line-height:1.45">Crie o palpite com os resultados <b>azul</b> (1º) e <b>rosa</b> (2º). Quem apostar ganha a bolinha azul ou rosa no chat e entra no time sozinho ao mandar uma mensagem. URL de redirecionamento do app: <code id="twRedir" style="user-select:all;word-break:break-all"></code></p>
+      </div>
+
+      <div class="box">
+        <h3>Controle</h3>
+        <div class="row">
+          <button class="btn main" id="btnVote" type="button">Votar jogo</button>
+          <button class="btn" id="btnStop" type="button">Parar</button>
+        </div>
+        <div class="row">
+          <select id="selGame" aria-label="Jogo"></select>
+          <button class="btn" id="btnForce" type="button">Iniciar</button>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <label class="chk"><input type="checkbox" id="chkAuto" checked> Votar de novo ao fim de cada jogo</label>
+        </div>
+        <div class="row">
+          <label class="chk"><input type="checkbox" id="chkSim"> Simular chat (teste)</label>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn" id="btnReset" type="button">Zerar placar e times</button>
+          <button class="btn" id="btnHide" type="button">Esconder painel</button>
+        </div>
+      </div>
+
+      <div class="box">
+        <h3>Mensagens</h3>
+        <div class="feed" id="feed"></div>
+        <form class="row" id="manual" style="margin-top:10px">
+          <input type="text" id="mUser" value="voce" aria-label="Nome" style="max-width:84px">
+          <input type="text" id="mText" placeholder="testar mensagem" aria-label="Mensagem" autocomplete="off">
+        </form>
+      </div>
+    </aside>
+  </main>
+</div>
+<div id="twchat" hidden></div>
+<button class="btn showpanel" id="btnShow" type="button" hidden>Mostrar painel (H)</button>
+<script>
+'use strict';
+/* ===== utilitários ===== */
+const $ = (s, r = document) => r.querySelector(s);
+const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const rand = a => a[Math.floor(Math.random() * a.length)];
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+};
+
+/* ===== estado ===== */
+const TEAMS = { azul: 'Time Azul', verde: 'Time Rosa' };
+const S = {
+  users: {}, score: { azul: 0, verde: 0 }, wins: { azul: 0, verde: 0 }, gp: { azul: 0, verde: 0 },
+  mode: 'idle', game: null, auto: true, vote: null, sim: false, resultEnd: 0
+};
+const G = {};               // registro dos jogos
+const stage = $('#stage');
+const VOTE_MS = 60000;
+const DEFAULT_SUB = 'Nos intervalos da live, o chat joga em dois times';
+
+function getUser(name) {
+  const k = String(name).toLowerCase();
+  return S.users[k] || (S.users[k] = { name: String(name), team: null, pts: 0, gpts: 0 });
+}
+function counts() {
+  const c = { azul: 0, verde: 0 };
+  for (const k in S.users) { const t = S.users[k].team; if (t) c[t]++; }
+  return c;
+}
+function updPills() { const c = counts(); $('#cntAzul').textContent = c.azul; $('#cntVerde').textContent = c.verde; }
+function updScore() {
+  $('#scAzul').textContent = S.score.azul; $('#scVerde').textContent = S.score.verde;
+  $('#wnAzul').textContent = S.wins.azul + (S.wins.azul === 1 ? ' vitória' : ' vitórias');
+  $('#wnVerde').textContent = S.wins.verde + (S.wins.verde === 1 ? ' vitória' : ' vitórias');
+}
+function teamOf(u) { return u.team; }
+function award(u, pts) {
+  const t = teamOf(u);
+  u.pts += pts; u.gpts += pts; S.score[t] += pts; S.gp[t] += pts; updScore();
+  return t;
+}
+function setSub(t) { $('#sub').textContent = t || DEFAULT_SUB; }
+
+/* ===== mascote ===== */
+let mascotT = 0, happyT = 0;
+function mascot(txt, happy) {
+  const m = $('#mascot'), b = $('#bubble'); if (!m || !b) return;
+  if (txt) { b.textContent = txt; b.classList.add('on'); clearTimeout(mascotT); mascotT = setTimeout(() => b.classList.remove('on'), 5500); }
+  if (happy) { m.classList.add('happy'); clearTimeout(happyT); happyT = setTimeout(() => m.classList.remove('happy'), 2600); }
+}
+const MASC = { forca: 'Vai uma letrinha? Au au!', corrida: 'Quem será que vai ganhar? Au au!', blackjack: 'Vinte e um! Quem pede mais uma? Au au!', geo: 'Que lugar é esse? Au au!', trivia: 'Hora de mostrar o que sabem!' };
+
+/* ===== feed ===== */
+let feedQ = [], feedRaf = 0;
+function feed(u, text) {
+  feedQ.push({ team: u.team, name: u.name, text });
+  if (!feedRaf) feedRaf = requestAnimationFrame(feedFlush);
+  setTimeout(() => { if (feedQ.length) feedFlush(); }, 120);
+}
+function feedFlush() {
+  feedRaf = 0;
+  const box = $('#feed'); if (!box || !feedQ.length) return;
+  const frag = document.createDocumentFragment();
+  feedQ.splice(0).forEach(m => {
+    const d = document.createElement('div');
+    if (m.team) d.className = 't-' + m.team;
+    d.innerHTML = '<b>' + esc(m.name) + '</b> ' + esc(m.text);
+    frag.appendChild(d);
+  });
+  box.appendChild(frag);
+  while (box.children.length > 60) box.removeChild(box.firstChild);
+  box.scrollTop = box.scrollHeight;
+}
+
+/* ===== entrada de mensagens do chat ===== */
+function handle(name, text) {
+  text = String(text || '').trim();
+  if (!text || text.charCodeAt(0) === 1) return;
+  const u = getUser(name);
+  const n = norm(text);
+  if (n === '!azul' || n === '!rosa' || n === '!verde') { u.team = n === '!azul' ? 'azul' : 'verde'; updPills(); feed(u, text); return; }
+  feed(u, text);
+  if (S.mode === 'vote') voteMsg(u, n);
+  else if (S.mode === 'game' && S.game && u.team) S.game.onMsg(u, text, n);
+}
+window.chatMsg = handle;
+
+/* ===== conexão com o chat da Twitch (leitura anônima) ===== */
+let ws = null, wantConn = false;
+function setStatus(t, on) { const s = $('#status'); s.textContent = t; s.className = 'status' + (on ? ' on' : ''); }
+let lastData = Date.now(), lagShown = 0;
+// vigia a conexão: se o WebSocket morrer sem avisar, reconecta em segundos
+setInterval(() => {
+  if (!ws || ws.readyState !== 1) return;
+  if (Date.now() - lastData > 45000) { try { ws.close(); } catch (e) { } return; }
+  try { ws.send('PING :tmi.twitch.tv'); } catch (e) { }
+}, 20000);
+function connect(ch) {
+  ch = String(ch || '').trim().replace(/^https?:\/\//i, '').replace(/^(www\.|m\.)?twitch\.tv\//i, '').replace(/^[#@]/, '').split(/[/?#\s]/)[0].toLowerCase();
+  if (!ch) { setStatus('Canal não configurado'); return; }
+  wantConn = true; store.set('canal', ch);
+
+  if (ws) { try { ws.onclose = null; ws.close(); } catch (e) { } }
+  setStatus('Conectando em #' + ch + '...');
+  ws = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
+  ws.onopen = () => {
+    ws.send('CAP REQ :twitch.tv/tags');
+    ws.send('PASS SCHMOOPIIE');
+    ws.send('NICK justinfan' + Math.floor(10000 + Math.random() * 80000));
+    ws.send('JOIN #' + ch);
+  };
+  ws.onmessage = e => {
+    lastData = Date.now();
+    String(e.data).split('\r\n').forEach(line => {
+      if (!line) return;
+      if (line.startsWith('PING')) { ws.send('PONG :tmi.twitch.tv'); return; }
+      if (line.indexOf(' 366 ') > -1 || line.indexOf(' JOIN #') > -1) setStatus('Conectado em #' + ch, true);
+      const m = line.match(/^(?:@(\S+) )?:([^!]+)![^ ]+ PRIVMSG #\S+ :(.*)$/);
+      if (m) {
+        let name = m[2];
+        const dn = (m[1] || '').match(/display-name=([^;]*)/);
+        if (dn && dn[1]) name = dn[1].replace(/\\s/g, ' ');
+        const ts = (m[1] || '').match(/tmi-sent-ts=(\d+)/);
+        if (ts && Date.now() - lagShown > 1500) {
+          lagShown = Date.now();
+          setStatus('Conectado em #' + ch + ' · atraso ' + (Math.max(0, Date.now() - Number(ts[1])) / 1000).toFixed(1).replace('.', ',') + ' s', true);
+        }
+        // bolinha do palpite ao lado do nick: azul = time azul, rosa = time rosa
+        const bd = (m[1] || '').match(/(?:^|;)badges=([^;]*)/);
+        if (bd) {
+          const pb = bd[1].match(/predictions\/(blue|pink)-\d+/);
+          if (pb) { const tm = pb[1] === 'blue' ? 'azul' : 'verde'; const uu = getUser(name); if (uu.team !== tm) { uu.team = tm; updPills(); } }
+        }
+        handle(name, m[3]);
+      }
+    });
+  };
+  ws.onerror = () => setStatus('Erro na conexão');
+  ws.onclose = () => { if (wantConn) { setStatus('Reconectando...'); setTimeout(() => wantConn && connect(ch), 3000); } else setStatus('Desconectado'); };
+}
+
+/* ===== fluxo: parado, votação, jogo, resultado ===== */
+const OPTS = [['forca', 'Forca'], ['corrida', 'Corrida'], ['blackjack', 'Blackjack'], ['geo', 'Geo'], ['trivia', 'Trivia']];
+const ALIAS = { forca: 'forca', corrida: 'corrida', blackjack: 'blackjack', bj: 'blackjack', 21: 'blackjack', geo: 'geo', geoguesser: 'geo', trivia: 'trivia', quiz: 'trivia', 1: 'forca', 2: 'corrida', 3: 'blackjack', 4: 'geo', 5: 'trivia' };
+
+function goIdle() {
+  if (window.twResolve) twResolve(null);
+  stopGame(); S.mode = 'idle'; S.vote = null; setSub(); mascot('Au au! Entrem num time com !azul ou !rosa.');
+  stage.innerHTML = `
+    <div class="eyebrow">Aguardando</div>
+    <h2 class="big">Quem vai escolher o jogo é o chat</h2>
+    <p class="lead">Os times são definidos pelo palpite da live. Quem não estiver em um time pode votar no jogo e só assistir.</p>
+    <div class="row" style="margin-top:22px"><button class="btn main" type="button" id="goVote">Abrir votação</button></div>`;
+  $('#goVote').onclick = startVote;
+}
+
+function startVote() {
+  if (window.twCreate) twCreate();
+  stopGame(); S.mode = 'vote'; setSub('Digite o nome do jogo no chat para votar'); mascot('Votem no jogo! Au au!', true);
+  S.vote = { end: Date.now() + VOTE_MS, votes: {}, done: null, doneAt: 0 };
+  stage.innerHTML = `
+    <div class="eyebrow">Votação</div>
+    <h2 class="big">Qual jogo vai ser agora?</h2>
+    <p class="lead">Vale o último voto de cada pessoa. Dá para votar pelo nome ou pelo número.</p>
+    <div class="timer"><i id="vTimer"></i></div>
+    <div class="opts">${OPTS.map(([id, nome], i) => `
+      <div class="opt" data-id="${id}"><i></i><span>${nome}<small>!${id} ou ${i + 1}</small></span><b>0</b></div>`).join('')}</div>`;
+}
+function voteMsg(u, n) {
+  if (!S.vote || S.vote.done) return;
+  const key = ALIAS[n.replace(/^!/, '')];
+  if (!key) return;
+  S.vote.votes[u.name.toLowerCase()] = key;
+  renderVote();
+}
+function tally() {
+  const c = {}; OPTS.forEach(([id]) => c[id] = 0);
+  Object.values(S.vote.votes).forEach(v => c[v]++);
+  return c;
+}
+function renderVote() {
+  const c = tally(), max = Math.max(1, ...Object.values(c));
+  stage.querySelectorAll('.opt').forEach(el => {
+    const id = el.dataset.id;
+    el.querySelector('b').textContent = c[id];
+    el.querySelector('i').style.width = (c[id] / max * 100) + '%';
+    el.classList.toggle('win', S.vote.done === id);
+  });
+}
+function voteTick(now) {
+  const v = S.vote; if (!v) return;
+  if (!v.done) {
+    const left = Math.max(0, v.end - now);
+    const t = $('#vTimer'); if (t) t.style.width = (left / VOTE_MS * 100) + '%';
+    if (left > 0) return;
+    const c = tally(), max = Math.max(...Object.values(c));
+    v.done = rand(OPTS.filter(([id]) => c[id] === max)).at(0);
+    v.doneAt = now + 2500;
+    renderVote();
+  } else if (now >= v.doneAt) startGame(v.done);
+}
+
+function startGame(id) {
+  stopGame();
+  S.mode = 'game'; S.gp = { azul: 0, verde: 0 };
+  for (const k in S.users) S.users[k].gpts = 0;
+  S.game = G[id]; S.game.id = id;
+  stage.innerHTML = '';
+  setSub(S.game.desc);
+  mascot(MASC[id]);
+  S.game.start();
+}
+function stopGame() { if (S.game && S.game.stop) S.game.stop(); S.game = null; }
+
+function finishGame(forced, note) {
+  const a = S.gp.azul, r = S.gp.verde;
+  const w = forced || (a > r ? 'azul' : r > a ? 'verde' : null);
+  const nome = S.game ? S.game.nome : 'jogo';
+  if (window.twResolve) twResolve(w);
+  if (w) S.wins[w]++;
+  updScore();
+  const top = Object.values(S.users).filter(u => u.gpts > 0).sort((x, y) => y.gpts - x.gpts).slice(0, 3);
+  stopGame(); S.mode = 'result'; S.resultEnd = Date.now() + 10000; setSub();
+  mascot(w ? `${TEAMS[w]} venceu! Au au!` : 'Empate! Au au?', !!w);
+  stage.innerHTML = `
+    <div class="res ${w ? 't-' + w : ''}">
+      <div class="eyebrow">${esc(nome)} encerrada</div>
+      <h2 class="big">${w ? TEAMS[w] + ' venceu!' : 'Deu empate!'}</h2>
+      <p class="lead" style="margin-inline:auto">${esc(note || '')} Azul ${a} × ${r} Rosa nesta partida.</p>
+      <ul>${top.map((u, i) => `<li class="${'t-' + u.team}"><b style="color:var(--tc)">${esc(u.name)}</b> fez ${u.gpts} pontos${i === 0 ? ' e foi o destaque' : ''}</li>`).join('')}</ul>
+    </div>`;
+}
+
+/* ===== simulação de chat para testar ===== */
+const BOTS = ['luna', 'kaique', 'mari', 'duda', 'thiago', 'bia', 'rafa', 'nando', 'pri', 'gui', 'leo', 'jujuba', 'cris', 'vini'];
+function simTick(now) {
+  if (now < (simTick.next || 0)) return;
+  simTick.next = now + 250 + Math.random() * 350;
+  const name = rand(BOTS), g = S.game;
+  let text = null;
+  if (S.mode === 'idle' || S.mode === 'result') { if (Math.random() < .3) text = rand(['!azul', '!rosa']); }
+  else if (S.mode === 'vote') text = rand(OPTS)[0];
+  else if (g && g.sim) text = g.sim();
+  if (text) handle(name, text);
+}
+
+/* ===== painel ===== */
+OPTS.forEach(([id, nome]) => { const o = document.createElement('option'); o.value = id; o.textContent = nome; $('#selGame').appendChild(o); });
+$('#btnVote').onclick = startVote;
+$('#btnStop').onclick = goIdle;
+$('#btnForce').onclick = () => startGame($('#selGame').value);
+$('#chkAuto').onchange = e => S.auto = e.target.checked;
+$('#chkSim').onchange = e => S.sim = e.target.checked;
+$('#btnReset').onclick = () => {
+  S.users = {}; S.score = { azul: 0, verde: 0 }; S.wins = { azul: 0, verde: 0 }; S.gp = { azul: 0, verde: 0 };
+  updPills(); updScore(); $('#feed').innerHTML = ''; goIdle();
+};
+function togglePanel() { const solo = $('#layout').classList.toggle('solo'); $('#btnShow').hidden = !solo; }
+$('#btnShow').onclick = togglePanel;
+$('#btnHide').onclick = togglePanel;
+document.addEventListener('keydown', e => { if (e.key.toLowerCase() === 'h' && !/INPUT|SELECT/.test(e.target.tagName)) togglePanel(); });
+$('#pillAzul').onclick = () => { getUser($('#mUser').value || 'voce').team = 'azul'; updPills(); };
+$('#pillVerde').onclick = () => { getUser($('#mUser').value || 'voce').team = 'verde'; updPills(); };
+$('#manual').onsubmit = e => { e.preventDefault(); const t = $('#mText').value; if (t) handle($('#mUser').value || 'voce', t); $('#mText').value = ''; };
+
+setInterval(() => {
+  const now = Date.now();
+  if (S.mode === 'vote') voteTick(now);
+  else if (S.mode === 'game' && S.game) S.game.tick(now);
+  else if (S.mode === 'result' && now >= S.resultEnd) { S.auto ? startVote() : goIdle(); }
+  if (S.sim) simTick(now);
+}, 100);
+/* ===================== FORCA ===================== */
+G.forca = {
+  nome: 'Forca',
+  desc: 'Mande uma letra no chat. Quem acertar a palavra inteira leva bônus.',
+  words: [
+    ['Live e games', 'STREAMER'], ['Live e games', 'CHECKPOINT'], ['Live e games', 'JOYSTICK'], ['Live e games', 'SPEEDRUN'],
+    ['Live e games', 'MINECRAFT'], ['Live e games', 'FORTNITE'], ['Live e games', 'TETRIS'], ['Live e games', 'MULTIPLAYER'],
+    ['Comida', 'BRIGADEIRO'], ['Comida', 'FEIJOADA'], ['Comida', 'COXINHA'], ['Comida', 'TAPIOCA'], ['Comida', 'CHURRASCO'], ['Comida', 'PAMONHA'],
+    ['Animal', 'CAPIVARA'], ['Animal', 'ORNITORRINCO'], ['Animal', 'TAMANDUA'], ['Animal', 'JACARE'], ['Animal', 'BORBOLETA'], ['Animal', 'GOLFINHO'],
+    ['Lugar', 'AMAZONIA'], ['Lugar', 'COPACABANA'], ['Lugar', 'PANTANAL'], ['Lugar', 'FLORIANOPOLIS'],
+    ['Objeto', 'GELADEIRA'], ['Objeto', 'VENTILADOR'], ['Objeto', 'TECLADO'], ['Objeto', 'MICROFONE']
+  ],
+  MAXERR: 7, ROUNDS: 3, ROUND_MS: 80000,
+
+  start() { this.round = 0; this.deck = shuffle(this.words); this.next(); },
+  next() {
+    const [cat, w] = this.deck[this.round];
+    Object.assign(this, { cat, word: w, hit: new Set(), miss: new Set(), over: false, pause: 0, begin: Date.now(), end: Date.now() + this.ROUND_MS });
+    stage.innerHTML = `
+      <div class="eyebrow" id="fRound"></div>
+      <div class="fgrid">
+        <svg class="gallows" viewBox="0 0 160 190" aria-hidden="true">
+          <path class="g" d="M20 180H110M45 180V15H105V35"/>
+          <circle class="hp" cx="105" cy="52" r="17"/>
+          <path class="hp" d="M105 69V120"/>
+          <path class="hp" d="M105 82L82 104"/>
+          <path class="hp" d="M105 82L128 104"/>
+          <path class="hp" d="M105 120L85 152"/>
+          <path class="hp" d="M105 120L125 152"/>
+          <path class="hp" style="stroke-width:3" d="M98 46l5 5m0-5l-5 5M107 46l5 5m0-5l-5 5"/>
+        </svg>
+        <div>
+          <div class="eyebrow" style="color:var(--fg)">Categoria: ${esc(cat)}</div>
+          <div class="slots" id="fSlots"></div>
+          <div class="timer"><i id="fTimer"></i></div>
+          <div class="msg" id="fMsg">Mande uma letra por mensagem.</div>
+          <div class="keys" id="fKeys"></div>
+        </div>
+      </div>`;
+    this.draw();
+  },
+  draw() {
+    $('#fRound').textContent = `Palavra ${this.round + 1} de ${this.ROUNDS} · erros ${this.miss.size}/${this.MAXERR}`;
+    stage.querySelectorAll('.hp').forEach((p, i) => p.classList.toggle('on', i < this.miss.size));
+    $('#fSlots').innerHTML = [...this.word].map(l => {
+      const shown = this.hit.has(l);
+      return `<div class="slot ${!shown && this.over ? 'miss' : ''}">${shown || this.over ? l : ''}</div>`;
+    }).join('');
+    $('#fKeys').innerHTML = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(l =>
+      `<div class="key ${this.hit.has(l) ? 'ok' : this.miss.has(l) ? 'no' : ''}">${l}</div>`).join('');
+  },
+  say(t) { const m = $('#fMsg'); if (m) m.textContent = t; },
+  solved(u, pts) {
+    this.over = true; this.pause = Date.now() + 4500;
+    const t = award(u, pts);
+    [...this.word].forEach(l => this.hit.add(l));
+    this.draw();
+    this.say(`${u.name} completou a palavra para o ${TEAMS[t]}! (+${pts})`); mascot('Palavra completa! Au au!', true);
+  },
+  fail(msg) {
+    this.over = true; this.pause = Date.now() + 4500;
+    this.draw(); this.say(`${msg} A palavra era ${this.word}.`);
+  },
+  onMsg(u, text, n) {
+    if (this.over) return;
+    if (/^[a-z]$/.test(n)) {
+      const L = n.toUpperCase();
+      if (this.hit.has(L) || this.miss.has(L)) return;
+      if (this.word.includes(L)) {
+        this.hit.add(L);
+        const c = [...this.word].filter(x => x === L).length;
+        const t = award(u, 3 * c);
+        if ([...this.word].every(x => this.hit.has(x))) { this.solved(u, 10); return; }
+        this.say(`${u.name} acertou ${L} (+${3 * c}) para o ${TEAMS[t]}.`);
+      } else {
+        this.miss.add(L);
+        if (this.miss.size >= this.MAXERR) { this.draw(); this.fail('Acabaram as tentativas.'); return; }
+        this.say(`${u.name} errou ${L}.`);
+      }
+      this.draw();
+    } else if (n.length === this.word.length && /^[a-z]+$/.test(n)) {
+      if (n.toUpperCase() === this.word) {
+        const missing = [...this.word].filter(l => !this.hit.has(l)).length;
+        this.solved(u, 10 + missing * 2);
+      } else this.say(`${u.name} chutou a palavra e errou.`);
+    }
+  },
+  tick(now) {
+    if (this.pause) {
+      if (now >= this.pause) { ++this.round < this.ROUNDS ? this.next() : finishGame(); }
+      return;
+    }
+    const t = $('#fTimer'); if (t) t.style.width = Math.max(0, (this.end - now) / this.ROUND_MS * 100) + '%';
+    if (now >= this.end) this.fail('Acabou o tempo.');
+  },
+  sim() {
+    if (this.over) return null;
+    if (Math.random() < .04) return this.word;
+    return rand('AEIOSRNDMTCLPUVGBFHJQXZ'.split(''));
+  }
+};
+
+/* ===================== CORRIDA ===================== */
+const RACE_CAT = `<svg class="rcat" viewBox="0 0 140 84" aria-hidden="true">
+  <g class="speed" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M2 32 h16 M0 44 h22 M4 56 h14" opacity=".35"/></g>
+  <ellipse cx="70" cy="79" rx="44" ry="3.6" fill="#000" opacity=".28"/>
+  <g class="rtail"><path d="M26 38 C10 34 8 18 17 10" fill="none" stroke="#2e2a38" stroke-width="7.5" stroke-linecap="round"/><path d="M17 10 C15 13 14 15 14 17" fill="none" stroke="#c27a3d" stroke-width="7.5" stroke-linecap="round"/></g>
+  <g class="leg b"><path d="M34 48 L34 71" stroke="#1f1c26" stroke-width="9" stroke-linecap="round"/><path d="M34 62 L34 71" stroke="#c27a3d" stroke-width="8.4" stroke-linecap="round"/><ellipse cx="36" cy="73" rx="6.5" ry="3.4" fill="#c27a3d"/></g>
+  <g class="leg b"><path d="M88 48 L88 71" stroke="#1f1c26" stroke-width="9" stroke-linecap="round"/><path d="M88 62 L88 71" stroke="#c27a3d" stroke-width="8.4" stroke-linecap="round"/><ellipse cx="90" cy="73" rx="6.5" ry="3.4" fill="#c27a3d"/></g>
+  <ellipse cx="62" cy="45" rx="39" ry="17" fill="#2e2a38" stroke="rgba(255,255,255,.2)" stroke-width="1.1"/>
+  <ellipse cx="92" cy="52" rx="10" ry="12" fill="#c27a3d"/>
+  <path d="M96 31 Q110 28 115 40 L103 58 Z" fill="var(--tc)"/><path d="M96 33 l-11 -4 l3 9 z" fill="var(--tc)"/>
+  <g fill="#fff"><circle cx="104" cy="40" r="1.6"/><circle cx="108" cy="46" r="1.3"/><circle cx="102" cy="48" r="1.3"/><path d="M104 52 q-2 3 0 5 q2 -2 0 -5z"/></g>
+  <g class="leg"><path d="M46 48 L46 71" stroke="#2e2a38" stroke-width="9" stroke-linecap="round"/><path d="M46 62 L46 71" stroke="#c27a3d" stroke-width="8.4" stroke-linecap="round"/><ellipse cx="48" cy="73" rx="6.5" ry="3.4" fill="#c27a3d"/></g>
+  <g class="leg"><path d="M78 48 L78 71" stroke="#2e2a38" stroke-width="9" stroke-linecap="round"/><path d="M78 62 L78 71" stroke="#c27a3d" stroke-width="8.4" stroke-linecap="round"/><ellipse cx="80" cy="73" rx="6.5" ry="3.4" fill="#c27a3d"/></g>
+  <path d="M103 27 L91 6 L113 20 Z" fill="#2e2a38" stroke="rgba(255,255,255,.2)" stroke-width="1.1"/>
+  <ellipse cx="114" cy="32" rx="17" ry="14" fill="#2e2a38" stroke="rgba(255,255,255,.2)" stroke-width="1.1"/>
+  <path d="M110 22 L112 1 L125 19 Z" fill="#2e2a38" stroke="rgba(255,255,255,.2)" stroke-width="1.1"/><path d="M112 19 L113 7 L120 18 Z" fill="#8a5530"/>
+  <ellipse cx="126" cy="39" rx="11" ry="8" fill="#b99571"/><ellipse cx="116" cy="40" rx="6" ry="6" fill="#c27a3d"/>
+  <circle cx="135" cy="37" r="4" fill="#0e0c12"/>
+  <ellipse cx="119" cy="24" rx="3.4" ry="2.4" fill="#d58a45"/>
+  <circle cx="120" cy="30" r="3" fill="#3a2214"/><circle cx="121" cy="29" r="1" fill="#fff"/>
+  <path d="M121 45 Q131 47 135 44" fill="none" stroke="#0e0c12" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M129 46 q1 8 6 7 q2 -4 -2 -8z" fill="#ff7b96"/>
+</svg>`;
+
+G.corrida = {
+  nome: 'Corrida',
+  desc: 'Corrida automática: o chat só assiste e o vencedor é sorteado.',
+  start() {
+    const now = Date.now();
+    Object.assign(this, { pos: { azul: 0, verde: 0 }, spd: { azul: 4.5, verde: 4.5 }, tgt: { azul: 4.5, verde: 4.5 }, fx: { azul: null, verde: null },
+      nextTgt: 0, nextEvt: now + 7000, last: now, go: now + 3500, over: false, pause: 0, forced: null, leader: null });
+    stage.innerHTML = `
+      <div class="eyebrow" id="cInfo">Preparar...</div>
+      <h2 class="big" style="font-size:clamp(24px,3vw,36px)">Qual cachorrinho vai ganhar? Só o acaso sabe.</h2>
+      ${['azul', 'verde'].map(t => `
+        <div class="lane t-${t}"><span class="name">${TEAMS[t]}</span><div class="car" id="car-${t}">${RACE_CAT}</div></div>
+        <div class="laneinfo t-${t}"><span id="cp-${t}"></span><span id="cpc-${t}">0%</span></div>`).join('')}
+      <div class="msg" id="cMsg">Todo mundo na linha de largada.</div>`;
+    this.draw();
+  },
+  draw() {
+    ['azul', 'verde'].forEach(t => {
+      const p = Math.min(100, this.pos[t]), car = $('#car-' + t); if (!car) return;
+      const max = Math.max(0, car.parentElement.clientWidth - 156 - 26);
+      car.style.left = (p / 100 * max) + 'px';
+      $('#cpc-' + t).textContent = Math.floor(p) + '%';
+      const f = this.fx[t]; $('#cp-' + t).textContent = f ? (f.k > 0 ? 'Turbo!' : 'Derrapando...') : '';
+    });
+  },
+  say(t) { const m = $('#cMsg'); if (m) m.textContent = t; },
+  onMsg() { },
+  finish(t) {
+    this.over = true; this.pause = Date.now() + 4000; this.forced = t;
+    $('#car-' + (t === 'azul' ? 'verde' : 'azul')).classList.remove('run');
+    S.gp[t] += 20; S.score[t] += 20; updScore();
+    this.say(`${TEAMS[t]} cruzou a linha de chegada!`);
+    mascot(`${TEAMS[t]} ganhou! Au au!`, true);
+  },
+  tick(now) {
+    if (this.pause) { if (now >= this.pause) finishGame(this.forced, 'Vencedor sorteado pela corrida.'); return; }
+    if (now < this.go) { $('#cInfo').textContent = 'Largada em ' + Math.ceil((this.go - now) / 1000); return; }
+    const dt = Math.min(0.25, (now - this.last) / 1000); this.last = now;
+    $('#cInfo').textContent = 'Valendo!';
+    ['azul', 'verde'].forEach(t => $('#car-' + t).classList.add('run'));
+    // velocidade alvo sorteada a cada meio segundo
+    if (now >= this.nextTgt) { this.nextTgt = now + 500; ['azul', 'verde'].forEach(t => this.tgt[t] = 2.6 + Math.random() * 4.2); }
+    // eventos sorteados: turbo ou derrapada
+    if (now >= this.nextEvt) {
+      this.nextEvt = now + 4500 + Math.random() * 3500;
+      const t = rand(['azul', 'verde']), turbo = Math.random() < .55;
+      this.fx[t] = { k: turbo ? 1 : -1, end: now + 1600 };
+      this.say(turbo ? `${TEAMS[t]} pegou um turbo!` : `${TEAMS[t]} derrapou na curva!`);
+    }
+    ['azul', 'verde'].forEach(t => {
+      const o = t === 'azul' ? 'verde' : 'azul';
+      if (this.fx[t] && now >= this.fx[t].end) this.fx[t] = null;
+      let target = this.tgt[t] + (this.fx[t] ? this.fx[t].k * 3.2 : 0);
+      if (this.pos[t] < this.pos[o] - 14) target += 1.2;     // quem fica muito para trás ganha um empurrãozinho
+      this.spd[t] += (target - this.spd[t]) * Math.min(1, dt * 4);
+      this.pos[t] += Math.max(0.5, this.spd[t]) * dt;
+    });
+    const lead = this.pos.azul >= this.pos.verde ? 'azul' : 'verde';
+    if (lead !== this.leader && Math.max(this.pos.azul, this.pos.verde) > 10) { if (this.leader) this.say(`${TEAMS[lead]} passou na frente!`); this.leader = lead; }
+    this.draw();
+    const a = this.pos.azul >= 100, v = this.pos.verde >= 100;
+    if (a || v) this.finish(a && v ? rand(['azul', 'verde']) : a ? 'azul' : 'verde');
+  },
+  sim() { return null }
+};
+
+/* ===== fotos dos países (Wikimedia Commons, buscadas na hora) ===== */
+const GEO_Q = {
+  'França': ['Eiffel Tower Paris', 'Mont Saint-Michel', 'Louvre pyramid', 'Lavender field Provence', 'Chamonix Mont Blanc', 'Palace of Versailles'],
+  'Brasil': ['Christ the Redeemer Rio', 'Lençóis Maranhenses', 'Iguazu Falls Brazil', 'Pão de Açúcar Rio', 'Pelourinho Salvador', 'Fernando de Noronha beach'],
+  'Peru': ['Machu Picchu', 'Rainbow Mountain Peru', 'Lake Titicaca Uros', 'Cusco Plaza de Armas', 'Colca Canyon'],
+  'Egito': ['Pyramids of Giza', 'Abu Simbel temple', 'Karnak temple Luxor', 'Nile river Aswan felucca', 'Great Sphinx Giza'],
+  'Itália': ['Colosseum Rome', 'Venice Grand Canal', 'Leaning Tower of Pisa', 'Amalfi Coast', 'Florence Duomo', 'Cinque Terre'],
+  'Índia': ['Taj Mahal', 'Amber Fort Jaipur', 'Varanasi ghats Ganges', 'Kerala backwaters', 'Hawa Mahal Jaipur'],
+  'China': ['Great Wall of China Badaling', 'Forbidden City Beijing', 'Terracotta Army Xi\'an', 'Guilin Li River karst', 'Zhangjiajie mountains'],
+  'Austrália': ['Sydney Opera House', 'Uluru Ayers Rock', 'Great Barrier Reef', 'Twelve Apostles Victoria', 'Bondi Beach'],
+  'Estados Unidos': ['Statue of Liberty', 'Grand Canyon', 'Golden Gate Bridge', 'Yosemite Valley', 'Times Square New York', 'Monument Valley'],
+  'Reino Unido': ['Big Ben London', 'Tower Bridge London', 'Stonehenge', 'Edinburgh Castle', 'Isle of Skye Scotland'],
+  'Japão': ['Mount Fuji', 'Fushimi Inari Kyoto', 'Shibuya Crossing Tokyo', 'Himeji Castle', 'Kinkaku-ji Kyoto'],
+  'Espanha': ['Sagrada Família Barcelona', 'Alhambra Granada', 'Park Güell', 'Plaza de España Seville', 'Ciudad de las Artes Valencia'],
+  'México': ['Chichén Itzá', 'Teotihuacan pyramids', 'Tulum ruins', 'Guanajuato colorful houses', 'Palenque temple'],
+  'Jordânia': ['Petra Treasury', 'Wadi Rum desert', 'Dead Sea Jordan', 'Jerash ruins'],
+  'Camboja': ['Angkor Wat', 'Bayon temple faces', 'Ta Prohm temple tree roots', 'Tonle Sap floating village'],
+  'Tanzânia': ['Mount Kilimanjaro', 'Serengeti wildebeest migration', 'Ngorongoro Crater', 'Zanzibar Stone Town'],
+  'Grécia': ['Santorini Oia', 'Acropolis Athens Parthenon', 'Meteora monasteries', 'Mykonos windmills', 'Delphi temple'],
+  'Rússia': ['Saint Basil\'s Cathedral Moscow', 'Church of the Savior on Blood', 'Lake Baikal', 'Hermitage Saint Petersburg', 'Peterhof fountains'],
+  'África do Sul': ['Table Mountain Cape Town', 'Cape of Good Hope', 'Kruger National Park', 'Bo-Kaap Cape Town', 'Drakensberg'],
+  'Argentina': ['Perito Moreno Glacier', 'Obelisco Buenos Aires', 'Fitz Roy Patagonia', 'Iguazu Falls Argentina', 'La Boca Caminito'],
+  'Canadá': ['Niagara Falls', 'Lake Louise Banff', 'CN Tower Toronto', 'Moraine Lake', 'Old Quebec Château Frontenac'],
+  'Portugal': ['Belém Tower Lisbon', 'Porto Ribeira Douro', 'Pena Palace Sintra', 'Benagil cave Algarve', 'Tram 28 Lisbon'],
+  'Alemanha': ['Brandenburg Gate Berlin', 'Neuschwanstein Castle', 'Cologne Cathedral', 'Marienplatz Munich', 'Black Forest Germany'],
+  'Turquia': ['Hagia Sophia Istanbul', 'Cappadocia balloons', 'Pamukkale terraces', 'Blue Mosque Istanbul', 'Ephesus Library of Celsus'],
+  'Coreia do Sul': ['Gyeongbokgung Palace Seoul', 'N Seoul Tower', 'Jeju Island Seongsan Ilchulbong', 'Bukchon Hanok Village', 'Haeinsa temple'],
+  'Marrocos': ['Marrakech Jemaa el-Fnaa', 'Chefchaouen blue city', 'Sahara Merzouga dunes', 'Hassan II Mosque Casablanca', 'Aït Benhaddou'],
+  'Holanda': ['Amsterdam canals', 'Keukenhof tulips', 'Kinderdijk windmills', 'Zaanse Schans windmills', 'Rotterdam Erasmus Bridge'],
+  'Nova Zelândia': ['Milford Sound', 'Hobbiton Matamata', 'Lake Tekapo church', 'Mount Cook Aoraki', 'Auckland Sky Tower'],
+  'Cuba': ['Havana Malecón', 'Havana vintage cars', 'Trinidad Cuba colonial streets', 'Viñales valley', 'El Capitolio Havana'],
+  'Islândia': ['Gullfoss waterfall', 'Skógafoss', 'Blue Lagoon Iceland', 'Reynisfjara black beach', 'Hallgrímskirkja Reykjavik'],
+  'Tailândia': ['Wat Arun Bangkok', 'Phi Phi Islands', 'Grand Palace Bangkok', 'Doi Suthep Chiang Mai', 'Railay Beach Krabi'],
+  'Vietnã': ['Ha Long Bay', 'Hoi An ancient town', 'Sapa rice terraces', 'Ninh Binh Tam Coc', 'Ho Chi Minh City skyline'],
+  'Noruega': ['Geirangerfjord', 'Preikestolen', 'Lofoten Islands', 'Bergen Bryggen', 'Trolltunga'],
+  'Suíça': ['Matterhorn Zermatt', 'Chapel Bridge Lucerne', 'Lauterbrunnen valley', 'Jungfrau', 'Lake Geneva Chillon castle'],
+  'Chile': ['Torres del Paine', 'Easter Island moai', 'Atacama desert', 'Valparaíso colorful hills', 'Villarrica volcano'],
+  'Colômbia': ['Cartagena old city', 'Cocora Valley', 'Guatapé El Peñol', 'Medellín Comuna 13', 'Caño Cristales'],
+  'Indonésia': ['Borobudur', 'Bali rice terraces Tegallalang', 'Komodo National Park', 'Mount Bromo', 'Tanah Lot'],
+  'Nepal': ['Mount Everest', 'Boudhanath stupa', 'Annapurna', 'Pashupatinath temple', 'Phewa Lake Pokhara'],
+  'Croácia': ['Dubrovnik old town', 'Plitvice Lakes', 'Split Diocletian\'s Palace', 'Hvar island', 'Rovinj'],
+  'Etiópia': ['Lalibela rock-hewn churches', 'Simien Mountains', 'Danakil Depression', 'Lake Tana monastery'],
+  'Madagascar': ['Avenue of the Baobabs', 'Tsingy de Bemaraha', 'Ring-tailed lemur Madagascar', 'Ranomafana'],
+  'Polônia': ['Wawel Castle Krakow', 'Warsaw Old Town', 'Gdańsk Long Market', 'Wieliczka Salt Mine', 'Morskie Oko Tatra'],
+  'Irlanda': ['Cliffs of Moher', 'Ring of Kerry', 'Kylemore Abbey', 'Dingle Peninsula', 'Temple Bar Dublin'],
+  'Áustria': ['Hallstatt', 'Schönbrunn Palace Vienna', 'Salzburg old town', 'Grossglockner High Alpine Road', 'Innsbruck Golden Roof'],
+  'Filipinas': ['El Nido Palawan', 'Chocolate Hills Bohol', 'Banaue Rice Terraces', 'Mayon Volcano', 'Puerto Princesa Underground River'],
+  'Uzbequistão': ['Registan Samarkand', 'Kalyan minaret Bukhara', 'Itchan Kala Khiva', 'Shah-i-Zinda Samarkand'],
+  'Namíbia': ['Sossusvlei dunes', 'Deadvlei', 'Skeleton Coast shipwreck', 'Etosha National Park'],
+  'Quênia': ['Maasai Mara', 'Mount Kenya', 'Lake Nakuru flamingos', 'Amboseli elephants Kilimanjaro']
+};
+const GEO_USED = new Set();
+let GEO_DBG = '';
+function geoLoadImg(url) {
+  return new Promise(res => {
+    const i = new Image(); const t = setTimeout(() => res(null), 7000);
+    i.onload = () => { clearTimeout(t); res(url); };
+    i.onerror = () => { clearTimeout(t); GEO_DBG = 'a imagem não carregou'; res(null); };
+    i.src = url;
+  });
+}
+async function geoJson(url) {
+  let r = await fetch(url);
+  if (r.status === 429) { await new Promise(res => setTimeout(res, 1800)); r = await fetch(url); }
+  if (!r.ok) throw new Error('Wikimedia respondeu ' + r.status);
+  return r.json();
+}
+const GEO_W = {
+ "França": [
+  "Eiffel Tower",
+  "Mont-Saint-Michel",
+  "Louvre Pyramid",
+  "Palace of Versailles",
+  "Arc de Triomphe",
+  "Notre-Dame de Paris"
+ ],
+ "Brasil": [
+  "Christ the Redeemer (statue)",
+  "Sugarloaf Mountain",
+  "Lençóis Maranhenses National Park",
+  "Copacabana, Rio de Janeiro",
+  "Cathedral of Brasília",
+  "Teatro Amazonas"
+ ],
+ "Peru": [
+  "Machu Picchu",
+  "Vinicunca",
+  "Sacsayhuamán",
+  "Huacachina",
+  "Colca Canyon"
+ ],
+ "Egito": [
+  "Giza pyramid complex",
+  "Great Sphinx of Giza",
+  "Abu Simbel temples",
+  "Karnak",
+  "Valley of the Kings"
+ ],
+ "Itália": [
+  "Colosseum",
+  "Leaning Tower of Pisa",
+  "Trevi Fountain",
+  "Florence Cathedral",
+  "Grand Canal (Venice)",
+  "Amalfi Coast"
+ ],
+ "Índia": [
+  "Taj Mahal",
+  "Red Fort",
+  "Hawa Mahal",
+  "India Gate",
+  "Golden Temple",
+  "Qutb Minar"
+ ],
+ "China": [
+  "Great Wall of China",
+  "Forbidden City",
+  "Temple of Heaven",
+  "Terracotta Army",
+  "Oriental Pearl Tower"
+ ],
+ "Austrália": [
+  "Sydney Opera House",
+  "Uluru",
+  "Sydney Harbour Bridge",
+  "Great Barrier Reef",
+  "Twelve Apostles, Victoria"
+ ],
+ "Estados Unidos": [
+  "Statue of Liberty",
+  "Golden Gate Bridge",
+  "Grand Canyon",
+  "Mount Rushmore",
+  "White House",
+  "Empire State Building"
+ ],
+ "Reino Unido": [
+  "Big Ben",
+  "Tower Bridge",
+  "Stonehenge",
+  "Buckingham Palace",
+  "London Eye",
+  "Edinburgh Castle"
+ ],
+ "Japão": [
+  "Mount Fuji",
+  "Fushimi Inari-taisha",
+  "Himeji Castle",
+  "Kinkaku-ji",
+  "Tokyo Tower",
+  "Itsukushima Shrine"
+ ],
+ "Espanha": [
+  "Sagrada Família",
+  "Alhambra",
+  "Park Güell",
+  "Plaza de España, Seville",
+  "Royal Palace of Madrid",
+  "Guggenheim Museum Bilbao"
+ ],
+ "México": [
+  "Chichen Itza",
+  "Teotihuacan",
+  "Tulum",
+  "Palacio de Bellas Artes"
+ ],
+ "Jordânia": [
+  "Petra",
+  "Wadi Rum",
+  "Jerash",
+  "Amman Citadel"
+ ],
+ "Camboja": [
+  "Angkor Wat",
+  "Bayon",
+  "Ta Prohm"
+ ],
+ "Tanzânia": [
+  "Mount Kilimanjaro",
+  "Serengeti National Park",
+  "Ngorongoro Conservation Area",
+  "Stone Town"
+ ],
+ "Grécia": [
+  "Parthenon",
+  "Acropolis of Athens",
+  "Santorini",
+  "Meteora",
+  "Delphi"
+ ],
+ "Rússia": [
+  "Saint Basil's Cathedral",
+  "Red Square",
+  "Church of the Savior on Blood",
+  "Winter Palace",
+  "Moscow Kremlin"
+ ],
+ "África do Sul": [
+  "Table Mountain",
+  "Cape of Good Hope",
+  "Robben Island",
+  "Kruger National Park"
+ ],
+ "Argentina": [
+  "Perito Moreno Glacier",
+  "Obelisk of Buenos Aires",
+  "Casa Rosada",
+  "Mount Fitz Roy",
+  "Teatro Colón"
+ ],
+ "Canadá": [
+  "CN Tower",
+  "Lake Louise (Alberta)",
+  "Parliament Hill",
+  "Château Frontenac",
+  "Moraine Lake"
+ ],
+ "Portugal": [
+  "Belém Tower",
+  "Jerónimos Monastery",
+  "Pena Palace",
+  "Dom Luís I Bridge",
+  "Livraria Lello"
+ ],
+ "Alemanha": [
+  "Brandenburg Gate",
+  "Neuschwanstein Castle",
+  "Cologne Cathedral",
+  "Reichstag building"
+ ],
+ "Turquia": [
+  "Hagia Sophia",
+  "Blue Mosque",
+  "Cappadocia",
+  "Pamukkale",
+  "Topkapı Palace",
+  "Galata Tower"
+ ],
+ "Coreia do Sul": [
+  "Gyeongbokgung",
+  "N Seoul Tower",
+  "Bulguksa",
+  "Seongsan Ilchulbong"
+ ],
+ "Marrocos": [
+  "Hassan II Mosque",
+  "Chefchaouen",
+  "Aït Benhaddou",
+  "Jemaa el-Fnaa",
+  "Koutoubia Mosque"
+ ],
+ "Holanda": [
+  "Kinderdijk",
+  "Zaanse Schans",
+  "Rijksmuseum",
+  "Keukenhof",
+  "Erasmus Bridge"
+ ],
+ "Nova Zelândia": [
+  "Milford Sound",
+  "Sky Tower (Auckland)",
+  "Aoraki / Mount Cook",
+  "Lake Tekapo"
+ ],
+ "Cuba": [
+  "El Capitolio",
+  "Malecón, Havana",
+  "Viñales Valley"
+ ],
+ "Islândia": [
+  "Gullfoss",
+  "Skógafoss",
+  "Hallgrímskirkja",
+  "Dettifoss"
+ ],
+ "Tailândia": [
+  "Wat Arun",
+  "Grand Palace",
+  "Phi Phi Islands",
+  "Wat Phra That Doi Suthep",
+  "Wat Pho"
+ ],
+ "Vietnã": [
+  "Hạ Long Bay",
+  "Hội An",
+  "Notre-Dame Cathedral Basilica of Saigon",
+  "Ninh Bình"
+ ],
+ "Noruega": [
+  "Geirangerfjord",
+  "Preikestolen",
+  "Lofoten",
+  "Bryggen",
+  "Nidaros Cathedral",
+  "Trolltunga"
+ ],
+ "Suíça": [
+  "Matterhorn",
+  "Chapel Bridge",
+  "Jungfrau",
+  "Château de Chillon",
+  "Rhine Falls"
+ ],
+ "Chile": [
+  "Torres del Paine National Park",
+  "Moai",
+  "Atacama Desert",
+  "Valparaíso",
+  "Villarrica (volcano)"
+ ],
+ "Colômbia": [
+  "Cartagena, Colombia",
+  "Guatapé",
+  "Cocora Valley",
+  "Las Lajas Sanctuary"
+ ],
+ "Indonésia": [
+  "Borobudur",
+  "Prambanan",
+  "Mount Bromo",
+  "Komodo National Park",
+  "Tanah Lot"
+ ],
+ "Nepal": [
+  "Boudhanath",
+  "Swayambhunath",
+  "Pashupatinath Temple",
+  "Annapurna",
+  "Kathmandu Durbar Square"
+ ],
+ "Croácia": [
+  "Dubrovnik",
+  "Plitvice Lakes National Park",
+  "Diocletian's Palace",
+  "Rovinj"
+ ],
+ "Etiópia": [
+  "Lalibela",
+  "Simien Mountains National Park",
+  "Obelisk of Axum",
+  "Danakil Depression"
+ ],
+ "Madagascar": [
+  "Avenue of the Baobabs",
+  "Tsingy de Bemaraha Strict Nature Reserve"
+ ],
+ "Polônia": [
+  "Wawel Castle",
+  "Wieliczka Salt Mine",
+  "Malbork Castle",
+  "Palace of Culture and Science",
+  "Morskie Oko"
+ ],
+ "Irlanda": [
+  "Cliffs of Moher",
+  "Kylemore Abbey",
+  "Rock of Cashel",
+  "Ring of Kerry",
+  "Guinness Storehouse"
+ ],
+ "Áustria": [
+  "Hallstatt",
+  "Schönbrunn Palace",
+  "Hohensalzburg Fortress",
+  "Belvedere, Vienna"
+ ],
+ "Filipinas": [
+  "Chocolate Hills",
+  "Banaue Rice Terraces",
+  "Mayon Volcano",
+  "Puerto Princesa Subterranean River National Park",
+  "El Nido, Palawan"
+ ],
+ "Uzbequistão": [
+  "Registan",
+  "Shah-i-Zinda",
+  "Kalyan minaret",
+  "Itchan Kala",
+  "Gur-e-Amir"
+ ],
+ "Namíbia": [
+  "Sossusvlei",
+  "Deadvlei",
+  "Etosha National Park",
+  "Fish River Canyon"
+ ],
+ "Quênia": [
+  "Maasai Mara",
+  "Mount Kenya",
+  "Lake Nakuru National Park",
+  "Amboseli National Park"
+ ]
+};
+
+// Só fotos que ajudam a descobrir: a imagem principal do artigo da Wikipédia de um monumento ou paisagem famosa do país.
+async function wikiTitles(titles) {
+  const j = await geoJson('https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=960&titles='
+    + encodeURIComponent(titles.join('|')));
+  return Object.values(j.query?.pages || {}).filter(p => p.thumbnail && p.thumbnail.width >= 600)
+    .map(p => ({ url: p.thumbnail.source, tall: p.thumbnail.height > p.thumbnail.width * 1.05, credit: p.title + ' · Wikipédia' }));
+}
+// reserva: pesquisa o monumento e usa a imagem principal do artigo mais relevante
+async function wikiLead(q) {
+  const j = await geoJson('https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=1&gsrsearch='
+    + encodeURIComponent(q) + '&prop=pageimages&piprop=thumbnail&pithumbsize=960');
+  return Object.values(j.query?.pages || {}).filter(p => p.thumbnail && p.thumbnail.width >= 600)
+    .map(p => ({ url: p.thumbnail.source, tall: p.thumbnail.height > p.thumbnail.width * 1.05, credit: p.title + ' · Wikipédia' }));
+}
+async function tryList(cands) {
+  for (const c of shuffle(cands.filter(c => !GEO_USED.has(c.url))).slice(0, 4)) {
+    const url = await geoLoadImg(c.url);
+    if (url) { GEO_USED.add(url); return { url, tall: c.tall, credit: c.credit }; }
+  }
+  return null;
+}
+// fotos soltas do país (Wikimedia Commons): ruas, paisagens, cidades, monumentos
+async function commonsLoose(q) {
+  const j = await geoJson('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=40'
+    + '&gsrsearch=' + encodeURIComponent(q + ' filetype:bitmap')
+    + '&prop=imageinfo&iiprop=url|mime|size|extmetadata&iiurlwidth=960&iiextmetadatafilter=Artist|LicenseShortName');
+  return Object.values(j.query?.pages || {}).map(p => p.imageinfo && p.imageinfo[0])
+    .filter(i => i && /^image\/(jpeg|png)$/.test(i.mime) && i.width >= 900 && i.width >= i.height && i.thumburl)
+    .map(i => ({
+      url: i.thumburl, tall: false,
+      credit: ((i.extmetadata?.Artist?.value || '').replace(/<[^>]*>/g, '').trim().slice(0, 40) || 'Autor desconhecido') + ' · ' + (i.extmetadata?.LicenseShortName?.value || 'Wikimedia Commons')
+    }));
+}
+async function fetchPhoto(country) {
+  const order = Math.random() < .6 ? ['solta', 'monumento'] : ['monumento', 'solta'];
+  for (const modo of order) {
+    try {
+      if (modo === 'monumento') {
+        const r = await tryList(await wikiTitles(GEO_W[country] || [])); if (r) return r;
+      } else {
+        for (const q of shuffle(GEO_Q[country] || [country]).slice(0, 4)) {
+          const r = await tryList(await commonsLoose(q)); if (r) return r;
+        }
+      }
+      GEO_DBG = 'a busca não devolveu fotos';
+    } catch (e) { GEO_DBG = String(e.message || e); }
+  }
+  for (const q of shuffle(GEO_Q[country] || [country]).slice(0, 2)) {
+    try { const r = await tryList(await wikiLead(q)); if (r) return r; } catch (e) { GEO_DBG = String(e.message || e); }
+  }
+  return null;
+}
+
+const GEO_ISO = {"França": "FR", "Brasil": "BR", "Peru": "PE", "Egito": "EG", "Itália": "IT", "Índia": "IN", "China": "CN", "Austrália": "AU", "Estados Unidos": "US", "Reino Unido": "GB", "Japão": "JP", "Espanha": "ES", "México": "MX", "Jordânia": "JO", "Camboja": "KH", "Tanzânia": "TZ", "Grécia": "GR", "Rússia": "RU", "África do Sul": "ZA", "Argentina": "AR", "Canadá": "CA", "Portugal": "PT", "Alemanha": "DE", "Turquia": "TR", "Coreia do Sul": "KR", "Marrocos": "MA", "Holanda": "NL", "Nova Zelândia": "NZ", "Cuba": "CU", "Islândia": "IS", "Tailândia": "TH", "Vietnã": "VN", "Noruega": "NO", "Suíça": "CH", "Chile": "CL", "Colômbia": "CO", "Indonésia": "ID", "Nepal": "NP", "Croácia": "HR", "Etiópia": "ET", "Madagascar": "MG", "Polônia": "PL", "Irlanda": "IE", "Áustria": "AT", "Filipinas": "PH", "Uzbequistão": "UZ", "Namíbia": "NA", "Quênia": "KE"};
+const GEO_CITIES = {"França": {"en": "France", "cities": ["Paris", "Lyon", "Marseille", "Bordeaux"]}, "Brasil": {"en": "Brazil", "cities": ["São Paulo", "Rio de Janeiro", "Salvador", "Curitiba"]}, "Peru": {"en": "Peru", "cities": ["Cusco", "Lima", "Arequipa", "Trujillo"]}, "Egito": {"en": "Egypt", "cities": ["Cairo", "Alexandria", "Luxor", "Aswan"]}, "Itália": {"en": "Italy", "cities": ["Rome", "Milan", "Naples", "Turin"]}, "Índia": {"en": "India", "cities": ["Mumbai", "Delhi", "Jaipur", "Kolkata"]}, "China": {"en": "China", "cities": ["Beijing", "Shanghai", "Chengdu", "Guangzhou"]}, "Austrália": {"en": "Australia", "cities": ["Sydney", "Melbourne", "Brisbane", "Perth"]}, "Estados Unidos": {"en": "United States", "cities": ["New York", "Chicago", "San Francisco", "Seattle"]}, "Reino Unido": {"en": "United Kingdom", "cities": ["London", "Manchester", "Edinburgh", "Glasgow"]}, "Japão": {"en": "Japan", "cities": ["Tokyo", "Osaka", "Kyoto", "Sapporo"]}, "Espanha": {"en": "Spain", "cities": ["Madrid", "Barcelona", "Seville", "Valencia"]}, "México": {"en": "Mexico", "cities": ["Mexico City", "Guadalajara", "Oaxaca", "Puebla"]}, "Jordânia": {"en": "Jordan", "cities": ["Amman", "Aqaba", "Irbid"]}, "Camboja": {"en": "Cambodia", "cities": ["Phnom Penh", "Siem Reap"]}, "Tanzânia": {"en": "Tanzania", "cities": ["Dar es Salaam", "Arusha", "Dodoma"]}, "Grécia": {"en": "Greece", "cities": ["Athens", "Thessaloniki", "Patras"]}, "Rússia": {"en": "Russia", "cities": ["Moscow", "Saint Petersburg", "Kazan", "Novosibirsk"]}, "África do Sul": {"en": "South Africa", "cities": ["Cape Town", "Johannesburg", "Durban"]}, "Argentina": {"en": "Argentina", "cities": ["Buenos Aires", "Córdoba", "Mendoza", "Rosario"]}, "Canadá": {"en": "Canada", "cities": ["Toronto", "Vancouver", "Montreal", "Calgary"]}, "Portugal": {"en": "Portugal", "cities": ["Lisbon", "Porto", "Coimbra", "Faro"]}, "Alemanha": {"en": "Germany", "cities": ["Berlin", "Munich", "Hamburg", "Cologne"]}, "Turquia": {"en": "Turkey", "cities": ["Istanbul", "Ankara", "Izmir"]}, "Coreia do Sul": {"en": "South Korea", "cities": ["Seoul", "Busan", "Daegu"]}, "Marrocos": {"en": "Morocco", "cities": ["Marrakesh", "Casablanca", "Rabat", "Fes"]}, "Holanda": {"en": "Netherlands", "cities": ["Amsterdam", "Rotterdam", "Utrecht"]}, "Nova Zelândia": {"en": "New Zealand", "cities": ["Auckland", "Wellington", "Christchurch"]}, "Cuba": {"en": "Cuba", "cities": ["Havana", "Santiago de Cuba", "Trinidad"]}, "Islândia": {"en": "Iceland", "cities": ["Reykjavik", "Akureyri"]}, "Tailândia": {"en": "Thailand", "cities": ["Bangkok", "Chiang Mai", "Phuket"]}, "Vietnã": {"en": "Vietnam", "cities": ["Hanoi", "Ho Chi Minh City", "Da Nang"]}, "Noruega": {"en": "Norway", "cities": ["Oslo", "Bergen", "Trondheim"]}, "Suíça": {"en": "Switzerland", "cities": ["Zurich", "Geneva", "Bern"]}, "Chile": {"en": "Chile", "cities": ["Santiago", "Valparaiso", "Punta Arenas"]}, "Colômbia": {"en": "Colombia", "cities": ["Bogota", "Medellin", "Cartagena"]}, "Indonésia": {"en": "Indonesia", "cities": ["Jakarta", "Bali", "Yogyakarta"]}, "Nepal": {"en": "Nepal", "cities": ["Kathmandu", "Pokhara"]}, "Croácia": {"en": "Croatia", "cities": ["Zagreb", "Split", "Dubrovnik"]}, "Etiópia": {"en": "Ethiopia", "cities": ["Addis Ababa", "Lalibela"]}, "Madagascar": {"en": "Madagascar", "cities": ["Antananarivo", "Toamasina"]}, "Polônia": {"en": "Poland", "cities": ["Warsaw", "Krakow", "Gdansk"]}, "Irlanda": {"en": "Ireland", "cities": ["Dublin", "Cork", "Galway"]}, "Áustria": {"en": "Austria", "cities": ["Vienna", "Salzburg", "Innsbruck"]}, "Filipinas": {"en": "Philippines", "cities": ["Manila", "Cebu", "Davao"]}, "Uzbequistão": {"en": "Uzbekistan", "cities": ["Tashkent", "Samarkand", "Bukhara"]}, "Namíbia": {"en": "Namibia", "cities": ["Windhoek", "Swakopmund"]}, "Quênia": {"en": "Kenya", "cities": ["Nairobi", "Mombasa"]}};
+// fotos de rua (nível da calçada, como no Street View): busca no Wikimedia Commons por "<cidade> street / road / avenue"
+const GEO_BAD = /(map|mapa|flag|bandeira|logo|coat of arms|diagram|plan |poster|sign only|aerial|satellite|panorama of the city)/i;
+const GEO_STREET = /(street|road|avenue|boulevard|highway|calle|rua|avenida|traffic|downtown|crossing|square|market|plaza)/i;
+async function commonsStreet(q, keys) {
+  const j = await geoJson('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=50'
+    + '&gsrsearch=' + encodeURIComponent(q + ' filetype:bitmap')
+    + '&prop=imageinfo&iiprop=url|mime|size|extmetadata&iiurlwidth=1280&iiextmetadatafilter=Artist|LicenseShortName');
+  const ks = keys.map(k => norm(k));
+  return Object.values(j.query?.pages || {}).map(p => ({ t: p.title || '', i: p.imageinfo && p.imageinfo[0] }))
+    .filter(x => x.i && x.i.mime === 'image/jpeg' && x.i.width >= 1200 && x.i.width >= x.i.height * 1.25 && x.i.thumburl
+      && !GEO_BAD.test(x.t) && ks.some(k => norm(x.t).includes(k)))
+    .map(x => ({
+      url: x.i.thumburl, tall: false, score: (GEO_STREET.test(x.t) ? 2 : 0) + Math.random(),
+      credit: ((x.i.extmetadata?.Artist?.value || '').replace(/<[^>]*>/g, '').trim().slice(0, 40) || 'Autor desconhecido') + ' · ' + (x.i.extmetadata?.LicenseShortName?.value || 'Wikimedia Commons')
+    })).sort((a, b) => b.score - a.score);
+}
+async function fetchStreet(country) {
+  const info = GEO_CITIES[country];
+  if (info) {
+    for (const city of shuffle(info.cities).slice(0, 3)) {
+      for (const q of shuffle([city + ' street', city + ' road', city + ' avenue']).slice(0, 2)) {
+        try {
+          const cands = (await commonsStreet(q, [city, info.en])).filter(c => !GEO_USED.has(c.url));
+          for (const c of cands.slice(0, 4)) {
+            const url = await geoLoadImg(c.url);
+            if (url) { GEO_USED.add(url); return { url, tall: false, credit: c.credit, city }; }
+          }
+        } catch (e) { GEO_DBG = String(e.message || e); }
+      }
+    }
+  }
+  return fetchPhoto(country);       // reserva: monumentos e fotos soltas
+}
+
+
+
+/* ===================== BLACKJACK (as cartas vêm de um baralho embaralhado) ===================== */
+G.blackjack = {
+  nome: 'Blackjack',
+  desc: 'Blackjack: cada time joga contra a banca. Digitem pedir ou parar.',
+  ROUNDS: 3, TURN_MS: 9000, MAX_TURNS: 8,
+  PEDIR: ['pedir', 'hit', 'carta', 'mais', '+', '!pedir', 'pede'],
+  PARAR: ['parar', 'stand', 'chega', 'fico', 'para', '!parar', 'paro'],
+  freshDeck() {
+    const d = [];
+    ['♠', '♥', '♦', '♣'].forEach(su => ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'].forEach(r => d.push({ r, su })));
+    return shuffle(d);
+  },
+  val(c) { return c.r === 'A' ? 11 : ['J', 'Q', 'K'].includes(c.r) ? 10 : +c.r; },
+  total(h) { let t = h.reduce((a, c) => a + this.val(c), 0), aces = h.filter(c => c.r === 'A').length; while (t > 21 && aces--) t -= 10; return t; },
+  start() {
+    Object.assign(this, { round: 0, rw: { azul: 0, verde: 0 }, phase: 'none', pause: 0 });
+    stage.innerHTML = `
+      <div class="eyebrow" id="bjInfo">Preparar...</div>
+      <h2 class="big" style="font-size:clamp(24px,3vw,36px)">Blackjack: azul e rosa contra a banca</h2>
+      <div class="bj">
+        <div class="bjdealer"><div class="bjname">Banca <b id="bj-dt">?</b></div><div class="bjhand" id="bj-d"></div></div>
+        <div class="bjteams">${['azul', 'verde'].map(t => `
+          <div class="bjteam t-${t}" id="bj-box-${t}">
+            <div class="bjname"><span class="dot"></span>${TEAMS[t]} <span class="bjst" id="bj-s-${t}"></span><b id="bj-t-${t}">0</b></div>
+            <div class="bjhand" id="bj-h-${t}"></div>
+            <div class="bjvote" id="bj-v-${t}"></div>
+          </div>`).join('')}
+        </div>
+        <div class="bjtimer"><i id="bjTimer"></i></div>
+      </div>
+      <div class="msg" id="bjMsg">Digitem <b>pedir</b> para mais uma carta ou <b>parar</b> para ficar.</div>`;
+    this.newRound();
+  },
+  say(t) { const m = $('#bjMsg'); if (m) m.innerHTML = t; },
+  cardHTML(c, back) {
+    if (back) return '<div class="pc back"></div>';
+    const red = c.su === '♥' || c.su === '♦';
+    return `<div class="pc${red ? ' red' : ''}"><div class="tl">${c.r}<i>${c.su}</i></div><div class="mid">${c.su}</div></div>`;
+  },
+  newRound() {
+    const now = Date.now();
+    this.round++;
+    Object.assign(this, { deck: this.freshDeck(), dealer: [], hand: { azul: [], verde: [] }, done: { azul: false, verde: false },
+      votes: { azul: new Map(), verde: new Map() }, voters: { azul: new Set(), verde: new Set() }, turns: 0, hideHole: true,
+      phase: 'deal', dealStep: 0, nextAt: now + 700, pause: 0, nat: { azul: false, verde: false } });
+    $('#bjInfo').textContent = `Mão ${this.round} de ${this.ROUNDS} · Azul ${this.rw.azul} × ${this.rw.verde} Rosa`;
+    ['azul', 'verde'].forEach(t => { const b = $('#bj-box-' + t); b.classList.remove('win', 'lose'); $('#bj-s-' + t).textContent = ''; $('#bj-s-' + t).className = 'bjst'; });
+    this.say('Embaralhando e distribuindo as cartas...');
+    this.draw(true);
+  },
+  draw(all) {
+    const dh = $('#bj-d'); if (!dh) return;
+    const need = (el, n) => el.children.length !== n;
+    const dd = this.dealer.map((c, i) => this.cardHTML(c, i === 1 && this.hideHole));
+    if (all || need(dh, dd.length)) { const keep = dh.children.length; if (all || keep > dd.length) dh.innerHTML = dd.join(''); else for (let i = keep; i < dd.length; i++) dh.insertAdjacentHTML('beforeend', dd[i]); }
+    // revelar a carta virada sem refazer as outras
+    if (!this.hideHole && dh.children[1] && dh.children[1].classList.contains('back')) dh.children[1].outerHTML = this.cardHTML(this.dealer[1]);
+    $('#bj-dt').textContent = this.hideHole ? (this.dealer.length ? this.val(this.dealer[0]) + '+?' : '?') : this.total(this.dealer);
+    ['azul', 'verde'].forEach(t => {
+      const el = $('#bj-h-' + t), h = this.hand[t];
+      if (all || el.children.length > h.length) el.innerHTML = h.map(c => this.cardHTML(c)).join('');
+      else for (let i = el.children.length; i < h.length; i++) el.insertAdjacentHTML('beforeend', this.cardHTML(h[i]));
+      $('#bj-t-' + t).textContent = h.length ? this.total(h) : 0;
+    });
+    this.votesUI();
+  },
+  votesUI() {
+    ['azul', 'verde'].forEach(t => {
+      const el = $('#bj-v-' + t); if (!el) return;
+      if (this.phase !== 'turn' || this.done[t]) { el.innerHTML = ''; return; }
+      let p = 0, q = 0; this.votes[t].forEach(v => v === 'hit' ? p++ : q++);
+      el.innerHTML = `<span>Pedir <em>${p}</em></span><span>Parar <em>${q}</em></span>`;
+    });
+  },
+  onMsg(u, text, n) {
+    if (this.phase !== 'turn' || !u.team || this.done[u.team]) return;
+    const w = n.replace(/^!/, '');
+    const v = this.PEDIR.includes(n) || this.PEDIR.includes(w) ? 'hit' : this.PARAR.includes(n) || this.PARAR.includes(w) ? 'stand' : null;
+    if (!v) return;
+    this.votes[u.team].set(u, v);
+    if (!this.voters[u.team].has(u)) { this.voters[u.team].add(u); award(u, 3); }
+    this.votesUI();
+  },
+  deal(c, who) { const x = this.deck.pop(); who.push(x); },
+  startTurn(now) {
+    this.turns++;
+    this.phase = 'turn'; this.turnEnd = now + this.TURN_MS;
+    this.votes = { azul: new Map(), verde: new Map() };
+    const live = ['azul', 'verde'].filter(t => !this.done[t]);
+    this.say(`Vez dos times: digitem <b>pedir</b> ou <b>parar</b>. (${live.map(t => TEAMS[t]).join(' e ')})`);
+    this.votesUI();
+  },
+  endTurn(now) {
+    ['azul', 'verde'].forEach(t => {
+      if (this.done[t]) return;
+      let p = 0, q = 0; this.votes[t].forEach(v => v === 'hit' ? p++ : q++);
+      if (p > q) {
+        this.deal(null, this.hand[t]);
+        const tot = this.total(this.hand[t]);
+        if (tot > 21) { this.done[t] = true; this.setSt(t, 'Estourou!', 'bust'); }
+        else if (tot === 21) { this.done[t] = true; this.setSt(t, '21!', 'bj21'); }
+        else this.setSt(t, 'Pediu carta', 'ok');
+      } else { this.done[t] = true; this.setSt(t, 'Parou', 'ok'); }
+    });
+    if (this.turns >= this.MAX_TURNS) ['azul', 'verde'].forEach(t => this.done[t] = true);
+    this.draw();
+    this.phase = 'between'; this.nextAt = now + 1400;
+  },
+  setSt(t, txt, cls) { const e = $('#bj-s-' + t); if (e) { e.textContent = txt; e.className = 'bjst ' + cls; } },
+  settle(now) {
+    const dt = this.total(this.dealer), dBust = dt > 21, dNat = this.dealer.length === 2 && dt === 21;
+    const res = {};
+    ['azul', 'verde'].forEach(t => {
+      const tt = this.total(this.hand[t]), nat = this.nat[t];
+      res[t] = tt > 21 ? 'lose' : (dNat && !nat) ? 'lose' : (nat && !dNat) ? 'win' : (dBust || tt > dt) ? 'win' : tt === dt ? 'push' : 'lose';
+    });
+    ['azul', 'verde'].forEach(t => {
+      const box = $('#bj-box-' + t);
+      if (res[t] === 'win') {
+        box.classList.add('win'); this.rw[t]++;
+        Object.values(S.users).forEach(u => { if (u.team === t && this.voters[t].has(u)) award(u, 10); });
+      } else if (res[t] === 'lose') box.classList.add('lose');
+    });
+    const txt = t => res[t] === 'win' ? 'ganhou' : res[t] === 'push' ? 'empatou' : 'perdeu';
+    const dtxt = dBust ? 'A banca estourou com ' + dt : 'A banca ficou com ' + dt;
+    this.say(`${dtxt}. ${TEAMS.azul} ${txt('azul')} · ${TEAMS.verde} ${txt('verde')}.`);
+    const w = res.azul === 'win' && res.verde !== 'win' ? 'azul' : res.verde === 'win' && res.azul !== 'win' ? 'verde' : null;
+    if (w) mascot(`${TEAMS[w]} bateu a banca! Au au!`, true);
+    this.phase = 'result'; this.pause = now + 5500;
+    $('#bjInfo').textContent = `Mão ${this.round} de ${this.ROUNDS} · Azul ${this.rw.azul} × ${this.rw.verde} Rosa`;
+  },
+  tick(now) {
+    if (this.pause) {
+      if (now >= this.pause) {
+        if (this.round < this.ROUNDS) this.newRound();
+        else { const a = this.rw.azul, r = this.rw.verde; finishGame(a > r ? 'azul' : r > a ? 'verde' : undefined, `Mãos ganhas: azul ${a} × ${r} rosa.`); }
+      }
+      return;
+    }
+    if (this.phase === 'deal') {
+      if (now < this.nextAt) return;
+      const seq = ['azul', 'verde', 'd', 'azul', 'verde', 'd'], who = seq[this.dealStep++];
+      this.deal(null, who === 'd' ? this.dealer : this.hand[who]);
+      this.nextAt = now + 380; this.draw();
+      if (this.dealStep >= seq.length) {
+        ['azul', 'verde'].forEach(t => { if (this.total(this.hand[t]) === 21) { this.nat[t] = true; this.done[t] = true; this.setSt(t, 'Blackjack!', 'bj21'); } });
+        this.phase = 'between'; this.nextAt = now + 700;
+      }
+      return;
+    }
+    if (this.phase === 'between') {
+      if (now < this.nextAt) return;
+      if (this.done.azul && this.done.verde) { this.phase = 'dealer'; this.hideHole = false; this.nextAt = now + 900; this.draw(); this.say('A banca vira a carta...'); }
+      else this.startTurn(now);
+      return;
+    }
+    if (this.phase === 'turn') {
+      const left = Math.max(0, this.turnEnd - now), tm = $('#bjTimer'); if (tm) tm.style.width = (left / this.TURN_MS * 100) + '%';
+      if (left <= 0) this.endTurn(now);
+      return;
+    }
+    if (this.phase === 'dealer') {
+      if (now < this.nextAt) return;
+      const bothBust = ['azul', 'verde'].every(t => this.total(this.hand[t]) > 21);
+      if (!bothBust && this.total(this.dealer) < 17) { this.deal(null, this.dealer); this.draw(); this.nextAt = now + 1000; this.say('A banca pede mais uma carta...'); }
+      else this.settle(now);
+    }
+  },
+  sim() { return rand(['pedir', 'pedir', 'parar', 'hit', 'stand']); }
+};
+
+/* ===================== GEO ===================== */
+G.geo = {
+  nome: 'Geo',
+  desc: 'Descubra o país pela foto de rua. O primeiro acerto leva o ponto.',
+  ROUNDS: 5, ROUND_MS: 45000, PTS: 10,
+  // [país, apelidos aceitos, lat, lon, dicas]
+  places: [
+    ['França', ['franca'], 48.86, 2.29, ['Fica na Europa Ocidental.', 'Fala-se francês e a moeda é o euro.', 'A capital começa com P.', 'Aqui fica a Torre Eiffel.']],
+    ['Brasil', ['brasil'], -22.95, -43.21, ['Fica na América do Sul.', 'Fala-se português.', 'A capital começa com B.', 'Aqui fica o Cristo Redentor.']],
+    ['Peru', ['peru'], -13.16, -72.55, ['América do Sul, na costa do Pacífico.', 'Fala-se espanhol e quéchua.', 'A capital começa com L.', 'Aqui fica Machu Picchu.']],
+    ['Egito', ['egito'], 29.98, 31.13, ['Fica no nordeste da África.', 'Fala-se árabe.', 'A capital começa com C.', 'Aqui ficam as pirâmides de Gizé.']],
+    ['Itália', ['italia'], 41.89, 12.49, ['Fica no sul da Europa, com formato de bota.', 'Fala-se italiano.', 'A capital começa com R.', 'Aqui fica o Coliseu.']],
+    ['Índia', ['india'], 27.17, 78.04, ['Fica no sul da Ásia.', 'Fala-se hindi e a moeda é a rupia.', 'A capital começa com N.', 'Aqui fica o Taj Mahal.']],
+    ['China', ['china'], 40.43, 116.57, ['Fica no leste da Ásia.', 'Fala-se mandarim.', 'A capital começa com P.', 'Aqui fica a Grande Muralha.']],
+    ['Austrália', ['australia'], -33.86, 151.21, ['É país e continente ao mesmo tempo.', 'Fala-se inglês e o canguru é símbolo nacional.', 'A capital começa com C, não é Sydney.', 'Aqui fica a Ópera de Sydney.']],
+    ['Estados Unidos', ['estados unidos', 'eua', 'usa', 'estados unidos da america'], 40.69, -74.04, ['Fica na América do Norte.', 'Fala-se inglês e a moeda é o dólar.', 'A capital começa com W.', 'Aqui fica a Estátua da Liberdade.']],
+    ['Reino Unido', ['reino unido', 'inglaterra', 'uk', 'gra bretanha', 'gra-bretanha'], 51.5, -0.12, ['Fica em uma ilha da Europa.', 'Fala-se inglês e a moeda é a libra.', 'A capital começa com L.', 'Aqui fica o Big Ben.']],
+    ['Japão', ['japao'], 35.36, 138.73, ['Fica no leste da Ásia e é formado por ilhas.', 'Fala-se japonês e a moeda é o iene.', 'A capital começa com T.', 'Aqui fica o Monte Fuji.']],
+    ['Espanha', ['espanha'], 41.4, 2.17, ['Fica no sul da Europa.', 'Fala-se espanhol.', 'A capital começa com M.', 'Aqui fica a Sagrada Família.']],
+    ['México', ['mexico'], 20.68, -88.57, ['Fica na América do Norte.', 'Fala-se espanhol e a moeda é o peso.', 'A capital começa com C.', 'Aqui fica Chichén Itzá.']],
+    ['Jordânia', ['jordania'], 30.33, 35.44, ['Fica no Oriente Médio.', 'Fala-se árabe.', 'A capital começa com A.', 'Aqui fica a cidade rosa de Petra.']],
+    ['Camboja', ['camboja'], 13.41, 103.87, ['Fica no sudeste asiático.', 'Fala-se khmer.', 'A capital começa com P.', 'Aqui fica Angkor Wat.']],
+    ['Tanzânia', ['tanzania'], -3.07, 37.36, ['Fica no leste da África.', 'Fala-se suaíli.', 'A capital começa com D.', 'Aqui fica o Monte Kilimanjaro.']],
+    ['Grécia', ['grecia'], 36.39, 25.46, ['Fica no sul da Europa.', 'Fala-se grego.', 'A capital começa com A.', 'Aqui fica a ilha de Santorini.']],
+    ['Rússia', ['russia'], 55.75, 37.62, ['É o maior país do mundo em área.', 'Fala-se russo.', 'A capital começa com M.', 'Aqui fica a Praça Vermelha.']],
+    ['África do Sul', ['africa do sul', 'sul africa'], -33.96, 18.4, ['Fica no extremo sul da África.', 'Tem onze idiomas oficiais e a moeda é o rand.', 'Uma das capitais começa com P.', 'Aqui fica a Montanha da Mesa.']],
+    ['Argentina', ['argentina'], -34.6, -58.38, ['Fica na América do Sul.', 'Fala-se espanhol e o tango nasceu aqui.', 'A capital começa com B.', 'Aqui fica o Obelisco.']],
+    ['Canadá', ['canada'], 43.08, -79.07, ['Fica na América do Norte.', 'Fala-se inglês e francês.', 'A capital começa com O.', 'Aqui ficam as Cataratas do Niágara.']],
+    ['Portugal', ['portugal'], 38.69, -9.21, ['Fica no sudoeste da Europa.', 'Fala-se português.', 'A capital começa com L.', 'Aqui fica a Torre de Belém.']],
+    ['Alemanha', ['alemanha'], 52.52, 13.38, ['Fica no centro da Europa.', 'Fala-se alemão.', 'A capital começa com B.', 'Aqui fica o Portão de Brandemburgo.']],
+    ['Turquia', ['turquia'], 41.01, 28.98, ['Fica entre a Europa e a Ásia.', 'Fala-se turco e a moeda é a lira.', 'A capital começa com A, não é Istambul.', 'Aqui fica a Hagia Sophia.']],
+    ['Coreia do Sul', ['coreia do sul', 'coreia'], 37.57, 126.98, ['Fica no leste da Ásia.', 'Fala-se coreano.', 'A capital começa com S.', 'Aqui nasceu o K-pop.']],
+    ['Marrocos', ['marrocos'], 31.63, -8.0, ['Fica no noroeste da África.', 'Fala-se árabe e berbere.', 'A capital começa com R.', 'Aqui fica a praça Jemaa el-Fna, em Marrakech.']],
+    ['Holanda', ['holanda', 'paises baixos'], 52.37, 4.9, ['Fica na Europa Ocidental.', 'Fala-se holandês e há bicicletas por toda parte.', 'A capital começa com A.', 'Aqui ficam os canais de Amsterdã.']],
+    ['Nova Zelândia', ['nova zelandia'], -37.87, 175.68, ['Fica na Oceania.', 'Fala-se inglês e maori.', 'A capital começa com W.', 'Aqui ficam as locações de Hobbiton.']],
+    ['Cuba', ['cuba'], 23.11, -82.37, ['Fica no Caribe.', 'Fala-se espanhol.', 'A capital começa com H.', 'Aqui fica Havana.']],
+    ['Islândia', ['islandia'], 64.15, -21.94, ['Fica no Atlântico Norte.', 'Fala-se islandês.', 'A capital começa com R.', 'Aqui fica Reykjavik, perto de vulcões e geleiras.']],
+    ['Tailândia', ['tailandia'], 13.75, 100.49, ['Fica no sudeste asiático.', 'Fala-se tailandês e a moeda é o baht.', 'A capital começa com B.']],
+    ['Vietnã', ['vietna', 'vietnam'], 20.91, 107.18, ['Fica no sudeste asiático, na costa do Mar da China Meridional.', 'Fala-se vietnamita e a moeda é o dong.', 'A capital começa com H.']],
+    ['Noruega', ['noruega'], 62.1, 7.2, ['Fica no norte da Europa.', 'Fala-se norueguês e o país é famoso pelos fiordes.', 'A capital começa com O.']],
+    ['Suíça', ['suica'], 46.02, 7.75, ['Fica no centro da Europa e não tem saída para o mar.', 'Fala-se alemão, francês, italiano e romanche.', 'A capital começa com B.']],
+    ['Chile', ['chile'], -50.94, -73.4, ['América do Sul, comprido e estreito, entre os Andes e o Pacífico.', 'Fala-se espanhol.', 'A capital começa com S.']],
+    ['Colômbia', ['colombia'], 10.42, -75.55, ['América do Sul, com costa no Caribe e no Pacífico.', 'Fala-se espanhol e o país é famoso pelo café.', 'A capital começa com B.']],
+    ['Indonésia', ['indonesia'], -8.41, 115.19, ['Maior arquipélago do mundo, entre o sudeste asiático e a Oceania.', 'Fala-se indonésio.', 'A capital começa com J.']],
+    ['Nepal', ['nepal'], 27.99, 86.93, ['Fica entre a Índia e a China, nos Himalaias.', 'Fala-se nepalês.', 'A capital começa com K.']],
+    ['Croácia', ['croacia'], 42.65, 18.09, ['Fica no sudeste da Europa, na costa do Mar Adriático.', 'Fala-se croata.', 'A capital começa com Z.']],
+    ['Etiópia', ['etiopia'], 12.03, 39.04, ['Fica no chifre da África e não tem saída para o mar.', 'Fala-se amárico.', 'A capital começa com A.']],
+    ['Madagascar', ['madagascar'], -20.25, 44.42, ['Grande ilha no oceano Índico, a leste da África.', 'Fala-se malgaxe e francês.', 'A capital começa com A.']],
+    ['Polônia', ['polonia'], 50.06, 19.94, ['Fica na Europa Central.', 'Fala-se polonês.', 'A capital começa com V.']],
+    ['Irlanda', ['irlanda'], 52.97, -9.43, ['Fica em uma ilha do Atlântico Norte, a oeste do Reino Unido.', 'Fala-se inglês e irlandês.', 'A capital começa com D.']],
+    ['Áustria', ['austria'], 47.56, 13.65, ['Fica no centro da Europa, entre os Alpes.', 'Fala-se alemão.', 'A capital começa com V.']],
+    ['Filipinas', ['filipinas'], 11.2, 119.4, ['Arquipélago no sudeste asiático.', 'Fala-se filipino e inglês.', 'A capital começa com M.']],
+    ['Uzbequistão', ['uzbequistao'], 39.65, 66.97, ['Fica na Ásia Central, na antiga Rota da Seda.', 'Fala-se uzbeque.', 'A capital começa com T.']],
+    ['Namíbia', ['namibia'], -24.73, 15.29, ['Fica no sudoeste da África e tem um grande deserto na costa.', 'Fala-se inglês e africâner, entre outras línguas.', 'A capital começa com W.']],
+    ['Quênia', ['quenia'], -1.5, 35.15, ['Fica no leste da África, cortado pela linha do Equador.', 'Fala-se suaíli e inglês.', 'A capital começa com N.']]
+  ],
+  start() {
+    this.round = 0; this.deck = shuffle(this.places).slice(0, this.ROUNDS);
+    this.imgs = []; this.rw = { azul: 0, verde: 0 }; this.loading = true;
+    stage.innerHTML = `
+      <div class="gx">
+        <div class="gx-top">
+          <div class="gx-team t-azul"><div><b>Time Azul</b><small id="gx-ca"></small></div><strong id="gx-sa">0</strong></div>
+          <span class="gx-x">×</span>
+          <div class="gx-team t-verde right"><strong id="gx-sv">0</strong><div><b>Time Rosa</b><small id="gx-cv"></small></div></div>
+        </div>
+        <div class="gx-bar"><span id="gx-round"></span><span class="gx-pill" id="gx-pill"></span></div>
+        <figure class="gx-photo" id="gx-photo"></figure>
+        <div class="gx-timer"><i id="gTimer"></i></div>
+        <div class="gx-foot"><span id="gMsg"></span><span>O primeiro acerto leva o ponto</span></div>
+      </div>`;
+    this.people(); this.next();
+  },
+  stop() { this.tok = null; },
+  people() {
+    const c = counts(), f = n => n + (n === 1 ? ' pessoa no chat' : ' pessoas no chat');
+    const a = $('#gx-ca'), v = $('#gx-cv'); if (a) a.textContent = f(c.azul); if (v) v.textContent = f(c.verde);
+  },
+  pill(txt, kind) { const p = $('#gx-pill'); if (p) { p.textContent = txt; p.className = 'gx-pill ' + (kind || ''); } },
+  say(t) { const m = $('#gMsg'); if (m) m.textContent = t; },
+  next() {
+    const tok = this.tok = Math.random();
+    this.loading = true; this.cur = this.deck[this.round]; this.over = false; this.pause = 0;
+    $('#gx-round').textContent = 'Rodada ' + (this.round + 1);
+    this.pill('Buscando foto', 'wait'); this.say('Buscando uma foto de rua...');
+    $('#gx-photo').innerHTML = '<div class="gx-load">Carregando a foto...</div>';
+    $('#gTimer').style.width = '100%';
+    document.querySelectorAll('.gx-team').forEach(e => e.classList.remove('hit'));
+    const want = i => { if (i < this.deck.length && !this.imgs[i]) this.imgs[i] = fetchStreet(this.deck[i][0]); return this.imgs[i]; };
+    const mine = want(this.round); want(this.round + 1);
+    const slow = new Promise(r => setTimeout(() => r(null), 25000));
+    Promise.race([mine, slow]).then(img => { if (this.tok === tok && S.game === this) { this.loading = false; this.show(img); } });
+  },
+  show(img) {
+    this.img = img; this.t0 = Date.now();
+    const iso = GEO_ISO[this.cur[0]] || '';
+    $('#gx-photo').innerHTML = img
+      ? `<img id="gImg" class="${img.tall ? 'tall' : ''}" src="${esc(img.url)}" alt="Foto de rua de um lugar misterioso">
+         <span class="gx-credit">${esc(img.credit)}</span>
+         <div class="gx-ov" id="gx-ov" hidden>
+           <div class="gx-ans"><span class="gx-cc">${iso}</span><b>${esc(this.cur[0])}</b><small id="gx-city">${esc(img.city || '')}</small></div>
+           <div class="gx-who" id="gx-who"></div>
+         </div>`
+      : `<div class="gx-load"><b>Foto indisponível nesta rodada</b><span>${esc(GEO_DBG || 'tempo esgotado')}</span><span>Pulando para o próximo lugar</span></div>`;
+    if (!img) { this.over = true; this.pause = Date.now() + 3500; this.pill('Sem foto', 'bad'); this.say('Pulando para o próximo lugar'); return; }
+    this.pill('No ar', 'live'); this.say('Digite o nome do país no chat');
+  },
+  reveal(winner, team) {
+    const ov = $('#gx-ov'); if (!ov) return;
+    ov.hidden = false;
+    if (winner) {
+      $('#gx-who').innerHTML = `<b class="t-${team}">${esc(winner)}</b><small>acertou para o ${TEAMS[team]}</small>`;
+    } else $('#gx-who').innerHTML = '';
+  },
+  guessLike(n) { return this.places.some(p => p[1].some(a => n === a)); },   // chutou outro país: espera 5s
+  match(n) {
+    return this.cur[1].some(a => new RegExp('(^|[^a-z])' + a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z]|$)').test(n));
+  },
+  onMsg(u, text, n) {
+    if (this.loading || this.over) return;
+    if (u.geoLock && Date.now() < u.geoLock) return;
+    if (!this.match(n)) { if (norm(text).length > 2 && !/^!/.test(n) && this.guessLike(n)) u.geoLock = Date.now() + 5000; return; }
+    const t = award(u, this.PTS);
+    this.rw[t]++; $('#gx-s' + (t === 'azul' ? 'a' : 'v')).textContent = this.rw[t];
+    document.querySelector('.gx-team.t-' + t).classList.add('hit');
+    this.over = true; this.pause = Date.now() + 6000;
+    this.reveal(u.name, t); this.pill('Acertou', 'ok');
+    this.say(`${u.name} acertou: ${this.cur[0]}!`); mascot('Acertou! Au au!', true);
+  },
+  tick(now) {
+    if (this.loading) return;
+    if (!this.tickN || now - this.tickN > 1000) { this.tickN = now; this.people(); }
+    if (this.pause) { if (now >= this.pause) { ++this.round < this.ROUNDS ? this.next() : finishGame(); } return; }
+    $('#gTimer').style.width = Math.max(0, (this.ROUND_MS - (now - this.t0)) / this.ROUND_MS * 100) + '%';
+    if (now - this.t0 >= this.ROUND_MS) {
+      this.over = true; this.pause = now + 5000;
+      this.reveal(null); this.pill('Tempo esgotado', 'bad'); this.say(`Ninguém acertou. A resposta era ${this.cur[0]}.`);
+    }
+  },
+  sim() {
+    if (this.loading || this.over) return null;
+    return Math.random() < .08 ? this.cur[1][0] : rand(['brasil', 'china', 'franca', 'japao', 'egito', 'italia', 'peru']);
+  }
+};
+
+/* ===================== TRIVIA ===================== */
+G.trivia = {
+  nome: 'Trivia',
+  desc: 'Responda com A, B, C ou D. Só vale a primeira resposta de cada pessoa.',
+  ROUNDS: 6, ASK_MS: 22000,
+  // [pergunta, certa, [erradas]]
+  qs: [
+    ["Qual é o osso mais longo do corpo humano?", "Fêmur", ["Tíbia", "Úmero", "Fíbula"]],
+    ["Qual é o número atômico do ouro?", "79", ["47", "82", "29"]],
+    ["Qual planeta do Sistema Solar tem o dia mais longo, ou seja, gira mais devagar?", "Vênus", ["Mercúrio", "Marte", "Netuno"]],
+    ["Qual é a velocidade aproximada da luz no vácuo?", "300.000 km/s", ["150.000 km/s", "3.000.000 km/s", "30.000 km/s"]],
+    ["Qual gás forma a maior parte da atmosfera terrestre?", "Nitrogênio", ["Oxigênio", "Argônio", "Gás carbônico"]],
+    ["Quem desenvolveu a primeira vacina, contra a varíola?", "Edward Jenner", ["Louis Pasteur", "Robert Koch", "Alexander Fleming"]],
+    ["Qual é o maior órgão do corpo humano?", "Pele", ["Fígado", "Intestino", "Pulmão"]],
+    ["Qual é a galáxia espiral grande mais próxima da Via Láctea?", "Andrômeda", ["Triângulo", "Sombrero", "Redemoinho"]],
+    ["Quantos corações tem um polvo?", "3", ["1", "2", "4"]],
+    ["Qual vitamina o corpo produz com a exposição da pele ao sol?", "Vitamina D", ["Vitamina C", "Vitamina A", "Vitamina K"]],
+    ["Qual destes animais é um marsupial?", "Coala", ["Lêmure", "Panda", "Preguiça"]],
+    ["Em que ano caiu o Muro de Berlim?", "1989", ["1991", "1987", "1985"]],
+    ["Quem foi o primeiro imperador de Roma?", "Augusto", ["Júlio César", "Nero", "Calígula"]],
+    ["Em que ano começou a Primeira Guerra Mundial?", "1914", ["1912", "1916", "1918"]],
+    ["Qual civilização construiu Machu Picchu?", "Inca", ["Maia", "Asteca", "Olmeca"]],
+    ["Em que ano a família real portuguesa chegou ao Brasil?", "1808", ["1822", "1815", "1792"]],
+    ["Qual tratado dividiu as terras do Novo Mundo entre Portugal e Espanha em 1494?", "Tratado de Tordesilhas", ["Tratado de Madri", "Tratado de Utrecht", "Tratado de Versalhes"]],
+    ["Quem foi o último imperador do Brasil?", "Dom Pedro II", ["Dom Pedro I", "Dom João VI", "Dom Sebastião"]],
+    ["Qual é o rio mais longo da Europa?", "Volga", ["Danúbio", "Reno", "Sena"]],
+    ["Qual é a capital da Austrália?", "Camberra", ["Sydney", "Melbourne", "Perth"]],
+    ["Qual é o menor país do mundo em área?", "Vaticano", ["Mônaco", "San Marino", "Liechtenstein"]],
+    ["Qual destes desertos é o mais árido do planeta, fora das regiões polares?", "Atacama", ["Saara", "Gobi", "Kalahari"]],
+    ["Em qual país fica o Monte Kilimanjaro?", "Tanzânia", ["Quênia", "Uganda", "Etiópia"]],
+    ["Qual é a capital da Turquia?", "Ancara", ["Istambul", "Izmir", "Bursa"]],
+    ["Qual é o lago mais profundo do mundo?", "Baikal", ["Titicaca", "Vitória", "Superior"]],
+    ["Palmas é a capital de qual estado brasileiro?", "Tocantins", ["Goiás", "Rondônia", "Amapá"]],
+    ["Qual é o ponto mais alto do Brasil?", "Pico da Neblina", ["Pico da Bandeira", "Monte Roraima", "Pedra da Mina"]],
+    ["Quem escreveu Cem Anos de Solidão?", "Gabriel García Márquez", ["Jorge Luis Borges", "Mario Vargas Llosa", "Pablo Neruda"]],
+    ["Quem pintou A Noite Estrelada?", "Vincent van Gogh", ["Claude Monet", "Edvard Munch", "Salvador Dalí"]],
+    ["Quem compôs As Quatro Estações?", "Antonio Vivaldi", ["Johann Sebastian Bach", "Mozart", "Beethoven"]],
+    ["Qual escritor criou o detetive Sherlock Holmes?", "Arthur Conan Doyle", ["Agatha Christie", "Edgar Allan Poe", "H. G. Wells"]],
+    ["Quem escreveu Grande Sertão: Veredas?", "Guimarães Rosa", ["Graciliano Ramos", "Jorge Amado", "Clarice Lispector"]],
+    ["Qual banda lançou o álbum The Dark Side of the Moon?", "Pink Floyd", ["Led Zeppelin", "Queen", "The Who"]],
+    ["Quem dirigiu o filme Pulp Fiction?", "Quentin Tarantino", ["Martin Scorsese", "Christopher Nolan", "David Fincher"]],
+    ["Qual filme foi o primeiro de língua não inglesa a ganhar o Oscar de Melhor Filme?", "Parasita", ["Roma", "Cidade de Deus", "A Vida é Bela"]],
+    ["Quem dirigiu a trilogia cinematográfica de O Senhor dos Anéis?", "Peter Jackson", ["Ridley Scott", "James Cameron", "Steven Spielberg"]],
+    ["Qual país venceu a primeira Copa do Mundo de futebol, em 1930?", "Uruguai", ["Brasil", "Argentina", "Itália"]],
+    ["Qual país sediou as Olimpíadas de 2008?", "China", ["Grécia", "Reino Unido", "Austrália"]],
+    ["Qual piloto, além de Lewis Hamilton, conquistou 7 títulos mundiais de Fórmula 1?", "Michael Schumacher", ["Ayrton Senna", "Sebastian Vettel", "Alain Prost"]],
+    ["Quem é o maior artilheiro de uma única edição de Copa do Mundo, com 13 gols em 1958?", "Just Fontaine", ["Pelé", "Gerd Müller", "Ronaldo"]],
+    ["Qual é a distância oficial de uma maratona?", "42,195 km", ["40 km", "42 km", "45 km"]],
+    ["Qual seleção foi campeã da Copa do Mundo de 2010?", "Espanha", ["Holanda", "Alemanha", "Itália"]],
+    ["Em que ano foi lançado o primeiro Super Mario Bros.?", "1985", ["1983", "1987", "1990"]],
+    ["Qual estúdio criou The Witcher 3?", "CD Projekt Red", ["Bethesda", "BioWare", "Ubisoft"]],
+    ["Qual linguagem de programação foi criada por Guido van Rossum?", "Python", ["Java", "Ruby", "Perl"]],
+    ["Em que ano foi lançado o primeiro iPhone?", "2007", ["2005", "2008", "2010"]],
+    ["O que significa a sigla HTTP?", "HyperText Transfer Protocol", ["High Transfer Text Protocol", "Hyperlink Text Transmission Process", "Host Transfer Technology Protocol"]],
+    ["Quem criou o kernel do Linux?", "Linus Torvalds", ["Richard Stallman", "Dennis Ritchie", "Bill Joy"]],
+    ["Quanto é 2 elevado a 10?", "1024", ["512", "2048", "1000"]],
+    ["Qual é o próximo número primo depois de 89?", "97", ["91", "93", "99"]],
+    ["Quanto somam os ângulos internos de um pentágono?", "540°", ["360°", "720°", "450°"]],
+    ["Quem provou o Último Teorema de Fermat em 1994?", "Andrew Wiles", ["Grigori Perelman", "Terence Tao", "John Nash"]],
+    ["Qual é o principal ingrediente do natto, prato tradicional japonês?", "Soja fermentada", ["Arroz", "Peixe", "Alga"]],
+    ["Em que ano foi proclamada a República no Brasil?", "1889", ["1822", "1891", "1930"]]
+  ],
+  start() { this.round = 0; this.deck = shuffle(this.qs).slice(0, this.ROUNDS); this.next(); },
+  next() {
+    const [q, ok, bad] = this.deck[this.round];
+    const opts = shuffle([ok, ...bad]);
+    Object.assign(this, { q, ok, opts, right: opts.indexOf(ok), ans: {}, over: false, pause: 0, t0: Date.now(), firstDone: false });
+    stage.innerHTML = `
+      <div class="eyebrow">Pergunta ${this.round + 1} de ${this.ROUNDS}</div>
+      <h2 class="q">${esc(q)}</h2>
+      <div class="timer"><i id="tTimer"></i></div>
+      <div class="tq" id="tOpts">${opts.map((o, i) => `
+        <div class="to" data-i="${i}"><i></i><em>${'ABCD'[i]}</em><span>${esc(o)}</span><b>0</b></div>`).join('')}</div>
+      <div class="msg" id="tMsg">Responda com A, B, C ou D.</div>`;
+  },
+  paint() {
+    const c = [0, 0, 0, 0];
+    Object.values(this.ans).forEach(a => c[a.i]++);
+    const max = Math.max(1, ...c);
+    stage.querySelectorAll('.to').forEach(el => {
+      const i = +el.dataset.i;
+      el.querySelector('b').textContent = c[i];
+      el.querySelector('i').style.width = (c[i] / max * 100) + '%';
+      if (this.over) el.classList.add(i === this.right ? 'right' : 'wrong');
+    });
+  },
+  onMsg(u, text, n) {
+    if (this.over) return;
+    const m = n.match(/^!?([a-d1-4])$/); if (!m) return;
+    const k = u.name.toLowerCase(); if (this.ans[k]) return;
+    const i = isNaN(m[1]) ? 'abcd'.indexOf(m[1]) : (+m[1] - 1);
+    this.ans[k] = { i, u, at: Date.now() };
+    teamOf(u); this.paint();
+  },
+  reveal() {
+    this.over = true; this.pause = Date.now() + 14000;
+    const win = Object.values(this.ans).filter(a => a.i === this.right).sort((x, y) => x.at - y.at);
+    win.forEach((a, idx) => award(a.u, idx === 0 ? 6 : 3));
+    this.paint();
+    $('#tMsg').textContent = win.length
+      ? `Resposta: ${this.ok}. ${win.length} acertaram e ${win[0].u.name} foi o mais rápido (+6).`
+      : `Resposta: ${this.ok}. Ninguém acertou.`;
+  },
+  tick(now) {
+    if (this.pause) { if (now >= this.pause) { ++this.round < this.ROUNDS ? this.next() : finishGame(); } return; }
+    const el = now - this.t0;
+    $('#tTimer').style.width = Math.max(0, (this.ASK_MS - el) / this.ASK_MS * 100) + '%';
+    if (el >= this.ASK_MS) this.reveal();
+  },
+  sim() { return this.over ? null : (Math.random() < .35 ? 'abcd'[this.right] : rand(['a', 'b', 'c', 'd'])); }
+};
+
+/* ===== início ===== */
+updPills(); updScore(); goIdle();
+const q = new URLSearchParams(location.search);
+if (q.get('canal')) connect(q.get('canal'));
+if (q.get('painel') === '0') togglePanel();
+
+/* ===== palpite da Twitch define o time ===== */
+const TW = { id: new URLSearchParams(location.search).get('client') || '', token: store.get('tw_token') || '', uid: null, timer: 0 };
+const twRedirect = location.origin + location.pathname;
+(function () {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('access_token')) {
+    TW.token = h.get('access_token'); store.set('tw_token', TW.token);
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
+  }
+})();
+function twStatus(t, on) { const e = $('#twStatus'); e.textContent = t; e.className = 'status' + (on ? ' on' : ''); }
+function twUi() { $('#btnTwOut').hidden = !TW.token; $('#btnTw').hidden = !!TW.token; }
+function twLogout(msg) {
+  clearInterval(TW.timer); TW.timer = 0; TW.token = ''; TW.uid = null; store.set('tw_token', '');
+  twUi(); twStatus(msg || 'Não conectado');
+}
+async function twApi(path) {
+  const r = await fetch('https://api.twitch.tv/helix/' + path, { headers: { 'Authorization': 'Bearer ' + TW.token, 'Client-Id': TW.id } });
+  if (r.status === 401) { twLogout('Sessão expirou. Entre de novo.'); throw new Error('401'); }
+  if (!r.ok) throw new Error('Erro ' + r.status);
+  return r.json();
+}
+async function twSend(method, path, body) {
+  const r = await fetch('https://api.twitch.tv/helix/' + path, { method, headers: { 'Authorization': 'Bearer ' + TW.token, 'Client-Id': TW.id, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 || r.status === 403) { twLogout('Falta permissão para criar palpites. Clique em Entrar com a Twitch de novo.'); throw new Error('permissão'); }
+  if (!r.ok) throw new Error(j.message || ('Erro ' + r.status));
+  return j;
+}
+// abre um palpite azul x rosa quando começa a votação do jogo
+window.twCreate = async function () {
+  if (!TW.token || !TW.id) {
+    TW.err = { t: !TW.id ? 'Palpite não aberto: falta o TWITCH_CLIENT_ID na Vercel.' : 'Palpite não aberto: clique em Entrar com a Twitch primeiro.', until: Date.now() + 90000 };
+    twStatus(TW.err.t); return;
+  }
+  if (TW.pred) return;
+  try {
+    if (!TW.uid) { const u = await twApi('users'); TW.uid = u.data[0].id; }
+    const j = await twSend('POST', 'predictions', {
+      broadcaster_id: TW.uid, title: 'Qual time vai ganhar?',
+      outcomes: [{ title: 'azul' }, { title: 'rosa' }], prediction_window: 60
+    });
+    const pr = j.data[0];
+    TW.err = null; TW.pred = { id: pr.id, ids: {} };
+    pr.outcomes.forEach(o => { TW.pred.ids[/azul/i.test(o.title) ? 'azul' : 'verde'] = o.id; });
+    twStatus('Palpite aberto na live. Apostem em azul ou rosa!', true);
+    mascot('Palpite aberto! Apostem para entrar num time.', true);
+  } catch (e) {
+    TW.err = { t: 'Não consegui abrir o palpite: ' + e.message, until: Date.now() + 90000 };
+    twStatus(TW.err.t); mascot('Não abri o palpite: ' + e.message);
+  }
+};
+// encerra o palpite: paga quem apostou no time vencedor (ou devolve os pontos se der empate)
+window.twResolve = async function (winner) {
+  const pr = TW.pred; if (!pr) return; TW.pred = null;
+  try {
+    const cur = await twApi('predictions?broadcaster_id=' + TW.uid + '&id=' + pr.id);
+    const st = cur.data && cur.data[0] && cur.data[0].status;
+    if (st !== 'ACTIVE' && st !== 'LOCKED') return;
+    if (winner && pr.ids[winner]) {
+      if (st === 'ACTIVE') await twSend('PATCH', 'predictions', { broadcaster_id: TW.uid, id: pr.id, status: 'LOCKED' });
+      await twSend('PATCH', 'predictions', { broadcaster_id: TW.uid, id: pr.id, status: 'RESOLVED', winning_outcome_id: pr.ids[winner] });
+      twStatus('Palpite encerrado: ' + TEAMS[winner] + ' venceu.', true);
+    } else {
+      await twSend('PATCH', 'predictions', { broadcaster_id: TW.uid, id: pr.id, status: 'CANCELED' });
+      twStatus('Palpite cancelado. Os pontos foram devolvidos.', true);
+    }
+  } catch (e) { twStatus('Não consegui encerrar o palpite: ' + e.message); }
+};
+async function twPoll() {
+  try {
+    if (!TW.uid) { const u = await twApi('users'); TW.uid = u.data[0].id; if (!ws && !wantConn) connect(u.data[0].login); }
+    const p = await twApi('predictions?broadcaster_id=' + TW.uid + '&first=1');
+    const pr = p.data && p.data[0];
+    if (!pr) { twStatus('Conectado. Nenhum palpite criado ainda.', true); return; }
+    if (TW.err && Date.now() < TW.err.until) { twStatus(TW.err.t); return; }
+    let n = 0, total = 0, found = false;
+    pr.outcomes.forEach(o => {
+      const t = /azul/i.test(o.title) ? 'azul' : /rosa|verde/i.test(o.title) ? 'verde' : null;
+      if (!t) return; found = true; total += o.users || 0;
+      (o.top_predictors || []).forEach(x => { getUser(x.user_login || x.user_name).team = t; n++; });
+    });
+    updPills();
+    twStatus(found ? `Palpite "${pr.title}": ${n} apostadores entraram nos times (${total} apostaram)` : 'Os resultados do palpite precisam se chamar azul e rosa.', found);
+  } catch (e) { if (TW.token) twStatus('Falha ao ler o palpite: ' + e.message); }
+}
+function twStart() {
+  if (!TW.token || !TW.id) return;
+  twUi(); twStatus('Conectado. Lendo o palpite...', true);
+  clearInterval(TW.timer); twPoll(); TW.timer = setInterval(twPoll, 5000);
+}
+$('#twRedir').textContent = twRedirect;
+(function () {
+  const fb = $('#feed') && $('#feed').closest('.box'), side = $('#twchat');
+  if (fb && side) { side.appendChild(fb); side.hidden = false; document.body.classList.add('hasChat'); }
+})();
+$('#btnTw').onclick = () => {
+  const id = TW.id;
+  if (!id) { twStatus('Client ID não configurado na Vercel.'); return; }
+  location.href = 'https://id.twitch.tv/oauth2/authorize?response_type=token&client_id=' + encodeURIComponent(id) +
+    '&redirect_uri=' + encodeURIComponent(twRedirect) + '&scope=' + encodeURIComponent('channel:read:predictions channel:manage:predictions');
+};
+$('#btnTwOut').onclick = () => twLogout();
+twUi(); twStart();
+fetch('api/config').then(r => r.ok ? r.json() : null).then(c => {
+  if (!c) return;
+  if (c.twitchClientId) { TW.id = c.twitchClientId; twStart(); }
+  if (c.twitchChannel && !ws) connect(c.twitchChannel);
+}).catch(() => { });
+
+</script>
+</body>
+</html>
